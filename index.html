@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#123b33">
+  <title>CET-6 刷题助手 · 听力 / 阅读 / 写作翻译</title>
+  <link rel="icon" href="assets/icon.png" type="image/png">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <!-- 图标库 -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><path d="M4 14h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1v-6Z"/><path d="M20 14h-2a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1a1 1 0 0 0 1-1v-6Z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/><path d="M8 7h8M8 11h6"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="m14.5 5.5 4 4"/><path d="M4 20l1-5L16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 2Z"/><path d="M14 6.5 17.5 10"/></symbol>
+    <symbol id="i-translate" viewBox="0 0 24 24"><path d="M4 5h9M8.5 3v2M6 9c2 3 5 5 8 6M12 5c-1.5 4-4 7-8 9"/><path d="m13 21 4-10 4 10M14.5 17h5"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.4 4.1L17 9l-3.6 1.9L12 15l-1.4-4.1L7 9l3.6-1.9L12 3Z"/><path d="m19 14 .8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8L19 14ZM5 15l.7 1.8L7.5 17.5l-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7L5 15Z"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 15v4h14v-4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M5 19h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10M9 20v-6h6v6"/></symbol>
+    <symbol id="i-library" viewBox="0 0 24 24"><path d="M4 4h5v16H4zM11 4h4v16h-4zM17 5l4-1 2 15-4 .8z"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v5M12 17.5v.1"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5"/><path d="M19 12a7 7 0 1 0-2 5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v5H5V5h5"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 22c4 0 7-2.8 7-6.5 0-5-5-7.5-5-11.5-2 1-3 3-3 5-1.5-.7-2.5-2-3-3.5C6.5 8 5 10.5 5 14c0 4.5 3 8 7 8Z"/><path d="M12 18c1.7 0 3-1.2 3-2.8 0-1.8-1.5-2.7-2-4.2-1 1-2.5 2-2.5 4.2 0 1.6 1.3 2.8 2.5 2.8Z"/></symbol>
+  </svg>
+
+  <div class="page-glow" aria-hidden="true"></div>
+
+  <header class="topbar" id="topbar">
+    <button class="brand" data-nav="home" title="返回首页">
+      <span class="brand-mark">6<span class="brand-dot"></span></span>
+      <span class="brand-copy"><strong>CET-6 刷题助手</strong><small>练 · 错 · 思</small></span>
+    </button>
+    <nav class="main-nav" aria-label="主导航">
+      <button class="nav-btn active" data-nav="home"><svg class="icon"><use href="#i-home"/></svg>练习</button>
+      <button class="nav-btn" data-nav="bank"><svg class="icon"><use href="#i-library"/></svg>题库</button>
+      <button class="nav-btn" data-nav="wrong"><svg class="icon"><use href="#i-alert"/></svg>错题本<span class="nav-badge" id="navWrongBadge">0</span></button>
+      <button class="nav-btn" data-nav="stats"><svg class="icon"><use href="#i-chart"/></svg>学习统计</button>
+    </nav>
+    <div class="top-actions">
+      <button class="btn btn-light btn-sm" id="btnResumeTop" data-action="resume-live" hidden>继续上次练习</button>
+      <button class="btn btn-light btn-xs" id="btnDropLive" data-action="drop-live" title="丢弃上次的进度" hidden>清除</button>
+      <button class="btn btn-ghost btn-sm" id="btnOpenImport"><svg class="icon"><use href="#i-upload"/></svg>导入题库</button>
+      <button class="btn btn-primary btn-sm" id="btnQuickStart"><svg class="icon"><use href="#i-sparkles"/></svg>随机 3 篇</button>
+    </div>
+  </header>
+
+  <main class="app" id="app">
+    <!-- 首页 -->
+    <section class="view active" id="view-home">
+      <div class="hero">
+        <div class="hero-main">
+          <div class="eyebrow"><span class="pulse-dot"></span>CET-6 · 每日精练</div>
+          <h1>把每一道错题，<br><span>变成下一次的分数。</span></h1>
+          <p class="hero-sub">自主题型、点击作答、错题自动归档。练完一键整理错题，交给 DeepSeek 免费网页版做深度分析。</p>
+          <div class="hero-actions">
+            <button class="btn btn-primary" id="heroStart"><svg class="icon"><use href="#i-play"/></svg>开始今日练习</button>
+            <button class="btn btn-light" id="heroWeak"><svg class="icon"><use href="#i-target"/></svg>练最薄弱项</button>
+          </div>
+          <div class="hero-meta">
+            <span><svg class="icon"><use href="#i-check"/></svg>题库保存在本机</span>
+            <span><svg class="icon"><use href="#i-check"/></svg>无需登录</span>
+            <span><svg class="icon"><use href="#i-check"/></svg>支持导入自己的题</span>
+          </div>
+        </div>
+        <div class="hero-side">
+          <div class="hero-card">
+            <div class="hero-card-head"><span>今日进度</span><span id="heroTodayText">0 / 20 题</span></div>
+            <div class="today-bar"><span id="heroTodayBar" style="width:0%"></span></div>
+            <div class="hero-metrics">
+              <div class="hero-metric"><strong id="heroAccuracy">—</strong><span>总正确率</span></div>
+              <div class="hero-metric"><strong id="heroDone">0</strong><span>已练题数</span></div>
+              <div class="hero-metric"><strong id="heroWrong">0</strong><span>待巩固</span></div>
+            </div>
+            <div class="hero-foot">
+              <span class="streak"><svg class="icon"><use href="#i-flame"/></svg><b id="heroStreak">0</b> 天连续练习</span>
+              <span class="hero-ring" id="heroRing" style="--p:0"><span id="heroRingText">0%</span></span>
+            </div>
+          </div>
+          <div class="hero-tip"><svg class="icon"><use href="#i-sparkles"/></svg><p><b>小提示</b> 听力题会用本机语音生成音频，没有现成音频也能练“听感”。</p></div>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">TRAINING</span>
+          <h2>选择你的专项</h2>
+        </div>
+        <p>先选大板块，再选细分题型。每一行都可以单独开始。</p>
+      </div>
+      <div class="category-grid" id="categoryGrid"></div>
+
+      <div class="workflow">
+        <div class="workflow-item">
+          <span class="step-no">01</span>
+          <div><h3>点击选项作答</h3><p>不用输入 ABCD，鼠标点一下即可；支持 A–O 多选项选词填空。</p></div>
+        </div>
+        <div class="workflow-item">
+          <span class="step-no">02</span>
+          <div><h3>即时反馈 / 交卷复盘</h3><p>练习模式当场看解析，考试模式交卷后统一看结果。</p></div>
+        </div>
+        <div class="workflow-item">
+          <span class="step-no">03</span>
+          <div><h3>生成 AI 错题分析</h3><p>自动整理错题与答案，打开 DeepSeek 免费网页版并自动填入。</p></div>
+        </div>
+      </div>
+
+      <div class="ai-banner">
+        <div class="ai-orb"><svg class="icon"><use href="#i-sparkles"/></svg></div>
+        <div class="ai-banner-copy">
+          <span class="section-kicker">DEEPSEEK · 免费网页版</span>
+          <h2>错题不只对答案，还要知道“为什么错”。</h2>
+          <p>程序会把题干、你的选择、正确答案和解析整理成一份分析提示词，打开 DeepSeek 网页版时自动填入输入框；你按一下 Enter，就能得到错因归类、知识点讲解和同类练习。</p>
+        </div>
+        <button class="btn btn-light" id="btnOpenAnalyzer">看看怎么用<svg class="icon"><use href="#i-arrow-right"/></svg></button>
+      </div>
+    </section>
+
+    <!-- 题库 -->
+    <section class="view" id="view-bank">
+      <div class="page-head">
+        <div>
+          <span class="section-kicker">MY QUESTION BANK</span>
+          <h1>我的题库</h1>
+          <p class="page-sub">导入一套题，程序会自动拆分听力、阅读、写作与翻译，并尽量提取答案。</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary" id="btnBankImport"><svg class="icon"><use href="#i-upload"/></svg>导入题库</button>
+          <button class="btn btn-light" id="btnExportBank"><svg class="icon"><use href="#i-download"/></svg>导出 JSON</button>
+        </div>
+      </div>
+      <div class="summary-strip" id="bankSummary"></div>
+      <div class="toolbar">
+        <div class="search-box"><svg class="icon"><use href="#i-search"/></svg><input type="search" id="bankSearch" placeholder="搜索题组、题干或关键词"></div>
+        <div class="filter-chips" id="bankFilters">
+          <button class="chip active" data-bank-filter="all">全部</button>
+          <button class="chip" data-bank-filter="listening">听力</button>
+          <button class="chip" data-bank-filter="reading">阅读</button>
+          <button class="chip" data-bank-filter="writing">写作</button>
+          <button class="chip" data-bank-filter="translation">翻译</button>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btnRestoreReal"><svg class="icon"><use href="#i-refresh"/></svg>恢复内置真题</button>
+        <button class="btn btn-ghost btn-sm" id="btnResetBank"><svg class="icon"><use href="#i-trash"/></svg>清空题库</button>
+      </div>
+      <div id="bankList" class="bank-list"></div>
+    </section>
+
+    <!-- 错题本 -->
+    <section class="view" id="view-wrong">
+      <div class="page-head">
+        <div>
+          <span class="section-kicker">MISTAKE NOTEBOOK</span>
+          <h1>错题本</h1>
+          <p class="page-sub">做错的题会自动收进来；重练答对后，可以手动移出，也可以保留反复看。</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-light" id="btnAnalyzeWrong"><svg class="icon"><use href="#i-sparkles"/></svg>AI 分析错题本</button>
+          <button class="btn btn-primary" id="btnReviewWrong"><svg class="icon"><use href="#i-refresh"/></svg>重练全部错题</button>
+        </div>
+      </div>
+      <div class="filter-chips" id="wrongFilters">
+        <button class="chip active" data-wrong-filter="all">全部</button>
+        <button class="chip" data-wrong-filter="listening">听力理解</button>
+        <button class="chip" data-wrong-filter="reading">阅读理解</button>
+        <button class="chip" data-wrong-filter="writing-translation">写作与翻译</button>
+      </div>
+      <div id="wrongList" class="wrong-list"></div>
+    </section>
+
+    <!-- 统计 -->
+    <section class="view" id="view-stats">
+      <div class="page-head">
+        <div>
+          <span class="section-kicker">YOUR PROGRESS</span>
+          <h1>学习统计</h1>
+          <p class="page-sub">只记录这台设备上的练习数据。换设备前，可以在题库页导出备份。</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-ghost btn-sm" id="btnResetStats"><svg class="icon"><use href="#i-trash"/></svg>清空统计</button>
+        </div>
+      </div>
+      <div class="stat-tiles" id="statTiles"></div>
+      <div class="stats-grid">
+        <div class="panel chart-panel">
+          <div class="panel-head"><div><h2>最近 7 天</h2><p>每日答题量</p></div><span class="panel-tag">ANSWERED</span></div>
+          <div class="week-chart" id="weekChart"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><h2>分类正确率</h2><p>按题型统计</p></div><span class="panel-tag">ACCURACY</span></div>
+          <div class="accuracy-list" id="accuracyList"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><div><h2>最近练习记录</h2><p>每次交卷都会留一条记录</p></div><span class="panel-tag">HISTORY</span></div>
+        <div id="attemptList"></div>
+      </div>
+    </section>
+
+    <!-- 答题 -->
+    <section class="view quiz-view" id="view-quiz">
+      <div class="quiz-top">
+        <button class="btn btn-ghost btn-sm" id="btnQuitQuiz"><svg class="icon"><use href="#i-arrow-right" style="transform:rotate(180deg)"/></svg>退出</button>
+        <div class="quiz-heading">
+          <span id="quizCategoryBadge" class="mini-badge">听力理解</span>
+          <h2 id="quizTitle">练习</h2>
+          <span class="quiz-counter" id="quizCounter">1 / 10</span>
+        </div>
+        <div class="quiz-top-right">
+          <button class="btn btn-light btn-sm" id="btnZhToggle" data-action="toggle-zh" title="显示/隐藏题干中文提示">中文</button>
+          <span class="timer"><svg class="icon"><use href="#i-clock"/></svg><b id="quizTimer">00:00</b></span>
+          <button class="btn btn-primary btn-sm" id="btnFinishQuiz">交卷</button>
+        </div>
+      </div>
+      <div class="quiz-progress"><span id="quizProgressBar"></span></div>
+      <div class="quiz-layout" id="quizLayout">
+        <aside class="qnav">
+          <div class="qnav-head"><span>答题卡</span><span id="qnavAnswered">0 / 0</span></div>
+          <div class="qnav-grid" id="qnavGrid"></div>
+          <div class="qnav-legend">
+            <span><i class="dot done"></i>已答</span>
+            <span><i class="dot current"></i>当前</span>
+            <span><i class="dot wrong"></i>错题</span>
+          </div>
+          <div class="qnav-tip" id="qnavTip">点击题号可跳转</div>
+        </aside>
+        <div class="question-stage" id="questionStage"></div>
+      </div>
+    </section>
+
+    <!-- 结果 -->
+    <section class="view result-view" id="view-result">
+      <div id="resultContent"></div>
+    </section>
+  </main>
+
+  <!-- 开始练习弹窗 -->
+  <div class="modal-backdrop" id="setupModal" hidden>
+    <div class="modal-card setup-card" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+      <button class="modal-close" data-close="setupModal" aria-label="关闭"><svg class="icon"><use href="#i-x"/></svg></button>
+      <span class="section-kicker">START PRACTICE</span>
+      <h2 id="setupTitle">开始练习</h2>
+      <p class="modal-sub" id="setupSub">选择练习方式</p>
+      <div class="setup-block">
+        <label>练习篇数（每篇的所有小题一起做）</label>
+        <div class="segmented" id="setupCount">
+          <button data-count="all" class="active">全部</button>
+          <button data-count="1">1 篇</button>
+          <button data-count="3">3 篇</button>
+          <button data-count="5">5 篇</button>
+        </div>
+      </div>
+      <div class="setup-block">
+        <label>出题顺序</label>
+        <div class="segmented" id="setupOrder">
+          <button data-order="seq" class="active">按顺序</button>
+          <button data-order="random">随机打乱</button>
+        </div>
+      </div>
+      <div class="setup-block" id="setupFeedbackBlock">
+        <label>反馈方式</label>
+        <div class="segmented" id="setupFeedback">
+          <button data-feedback="instant" class="active">即时反馈</button>
+          <button data-feedback="exam">交卷后看</button>
+        </div>
+      </div>
+      <div class="setup-summary" id="setupSummary"></div>
+      <button class="btn btn-primary btn-block" id="setupStart" data-modal-focus>开始答题<svg class="icon"><use href="#i-arrow-right"/></svg></button>
+    </div>
+  </div>
+
+  <!-- 导入弹窗 -->
+  <div class="modal-backdrop" id="importModal" hidden>
+    <div class="modal-card import-card" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+      <div class="modal-head">
+        <div>
+          <span class="section-kicker">IMPORT</span>
+          <h2 id="importTitle">导入自己的题库</h2>
+          <p class="modal-sub">粘贴整份试卷或 JSON，自动分类、拆题、提取答案。</p>
+        </div>
+        <button class="modal-close" data-close="importModal" aria-label="关闭"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="import-layout">
+        <div class="import-input-pane">
+          <div class="import-toolbar">
+            <span class="auto-chip"><svg class="icon"><use href="#i-sparkles"/></svg>自动识别 TXT / MD / JSON</span>
+            <div class="import-toolbar-actions">
+              <button class="btn btn-ghost btn-xs" id="btnImportFile"><svg class="icon"><use href="#i-file"/></svg>选择文件</button>
+              <input type="file" id="importFile" accept=".txt,.md,.markdown,.json,text/plain,application/json" hidden>
+              <button class="btn btn-ghost btn-xs" id="btnImportClear">清空</button>
+            </div>
+          </div>
+          <textarea id="importInput" spellcheck="false" placeholder="把整份试卷粘贴到这里，例如：
+
+Part II Listening Comprehension
+Section A Conversations
+Conversation 1
+Questions 1 to 4 are based on the conversation you have just heard.
+W: ...
+1. What does the man mean?
+A. ...    B. ...    C. ...    D. ...
+答案：B
+解析：...
+
+Part III Reading Comprehension
+Section A Banked Cloze
+...
+26. ______
+答案：A
+
+写作与翻译、参考答案都可以一起粘贴。"></textarea>
+          <details class="format-help">
+            <summary>支持的格式与识别规则</summary>
+            <div class="format-help-body">
+              <p><b>题目：</b>行首编号，如 <code>1.</code>、<code>26、</code>、<code>(1)</code>（写作/翻译中的分点不会被误拆）。</p>
+              <p><b>选项：</b>支持一行多个 <code>A. … B. …</code>，也支持每个选项单独一行；选词填空支持 A–O 词库。</p>
+              <p><b>答案：</b><code>答案：B</code>、<code>【答案】B</code>、<code>Answer: B</code>、文末 <code>1-5 ABCDA</code> 或 <code>1.A 2.B</code>。</p>
+              <p><b>分类：</b>识别“听力理解 / 阅读 / 写作 / 翻译”、Part、Section A–C、Conversation、Passage、Lecture 等标题，缺少标题时按内容猜测。</p>
+              <p><b>范文：</b><code>参考范文：</code>、<code>参考译文：</code> 后面的内容会保存为参考答案。</p>
+              <p><b>音频：</b>JSON 里写 <code>"audio": "assets/听力1.mp3"</code>，或文本里写 <code>[音频] assets/听力1.mp3</code>；没有音频时用本机语音生成朗读。</p>
+            </div>
+          </details>
+          <div class="import-actions">
+            <button class="btn btn-primary btn-block" id="btnParseImport"><svg class="icon"><use href="#i-sparkles"/></svg>智能识别并预览</button>
+            <p class="tiny-note">不会上传到网络，解析全部在本机完成。</p>
+          </div>
+        </div>
+        <div class="import-preview-pane" id="importPreview">
+          <div class="empty-preview">
+            <div class="empty-illustration"><svg class="icon"><use href="#i-file"/></svg><span>解析结果会显示在这里</span></div>
+            <p>识别后可以检查分类和题数，再决定是否导入。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 题组详情 -->
+  <div class="modal-backdrop" id="groupModal" hidden>
+    <div class="modal-card wide-card" role="dialog" aria-modal="true" aria-labelledby="groupModalTitle">
+      <div class="modal-head">
+        <div><span class="section-kicker" id="groupModalKicker">QUESTION GROUP</span><h2 id="groupModalTitle">题组</h2></div>
+        <button class="modal-close" data-close="groupModal" aria-label="关闭"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div id="groupModalBody" class="group-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- AI 分析弹窗 -->
+  <div class="modal-backdrop" id="analysisModal" hidden>
+    <div class="modal-card analysis-card" role="dialog" aria-modal="true" aria-labelledby="analysisTitle">
+      <div class="modal-head">
+        <div>
+          <span class="section-kicker">DEEPSEEK · 免费网页版</span>
+          <h2 id="analysisTitle">AI 错题分析</h2>
+          <p class="modal-sub">本地程序不能直接调用网页版，但可以帮你把提示词自动填进去。</p>
+        </div>
+        <button class="modal-close" data-close="analysisModal" aria-label="关闭"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="analysis-steps">
+        <div class="analysis-step"><span>1</span><p>点击下方按钮，自动整理错题并生成分析提示词。</p></div>
+        <div class="analysis-step"><span>2</span><p>DeepSeek 免费网页版会打开，提示词自动填入输入框；未登录时登录后仍会填入。</p></div>
+        <div class="analysis-step"><span>3</span><p>按 Enter 发送，即可获得错因、知识点和同类练习。</p></div>
+      </div>
+      <div class="prompt-preview-head"><span>分析提示词预览</span><span id="promptLength">0 字</span></div>
+      <textarea id="analysisPrompt" class="prompt-textarea" spellcheck="false"></textarea>
+      <div class="analysis-actions">
+        <button class="btn btn-light" id="btnCopyPrompt"><svg class="icon"><use href="#i-copy"/></svg>只复制提示词</button>
+        <button class="btn btn-light" id="btnShortPrompt"><svg class="icon"><use href="#i-sparkles"/></svg>短提示词直达</button>
+        <button class="btn btn-primary" id="btnCopyAndOpen"><svg class="icon"><use href="#i-external"/></svg>打开 DeepSeek 并自动填入</button>
+      </div>
+      <p class="analysis-foot">DeepSeek 免费网页版的预填有 URL 长度上限。提示词太长时请用「短提示词直达」，或打开后按 <kbd>Ctrl</kbd> + <kbd>V</kbd> 粘贴完整版。</p>
+    </div>
+  </div>
+
+  <!-- 通用确认 -->
+  <div class="modal-backdrop" id="confirmModal" hidden>
+    <div class="modal-card confirm-card" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <h2 id="confirmTitle">确认操作</h2>
+      <p id="confirmMessage"></p>
+      <div class="confirm-actions">
+        <button class="btn btn-light" id="confirmCancel">取消</button>
+        <button class="btn btn-danger" id="confirmOk">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+  <script src="assets/parser.js"></script>
+  <script src="assets/real-bank.js"></script>
+  <script src="assets/real-audio.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

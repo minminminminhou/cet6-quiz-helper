@@ -1,0 +1,85 @@
+CET-6 题库格式示例（仅演示导入格式，不是练习题库；请替换成你自己的历年真题）
+
+下面这些句子只是格式占位，不要把它们当成练习题。
+
+Part I Writing (30 minutes)
+Directions: For this part, you are allowed 30 minutes to write an essay on the importance of reading. You should write at least 150 words but no more than 200 words.
+参考范文：
+Reading is a habit that benefits us in many ways. First, it broadens our horizons and helps us understand people with different experiences. Second, it improves our language skills and patience. In a fast-paced world, reading also gives us a quiet moment to think. Therefore, we should set aside time to read every day.
+解析：范文采用“观点—两点论据—总结”的结构。
+
+Part II Listening Comprehension (30 minutes)
+Section A Conversations
+Conversation 1
+Questions 1 to 4 are based on the conversation you have just heard.
+W: Hi, Mark. Are you going to the library this afternoon?
+M: I was planning to, but I can't find my student card.
+W: Did you check the pocket of your jacket? You used it yesterday.
+M: Good idea. Oh, here it is. Thanks!
+1. What is the man looking for?
+A. His student card.
+B. His jacket.
+C. A library book.
+D. His phone.
+答案：A
+解析：男士说 "I can't find my student card"。
+2. Where does the woman suggest he look?
+A. In his bag.
+B. In his jacket pocket.
+C. On the desk.
+D. In the library.
+答案：B
+
+Section B Passages
+Passage One
+Questions 3 to 4 are based on the passage you have just heard.
+Many cities are turning empty roofs into small gardens. These gardens can reduce heat and provide fresh vegetables.
+3. What are many cities doing with empty roofs?
+A. Building offices.
+B. Creating small gardens.
+C. Opening restaurants.
+D. Closing parking lots.
+答案：B
+4. What benefit is mentioned?
+A. Lower temperatures.
+B. More traffic.
+C. Cheaper housing.
+D. Longer summers.
+答案：A
+
+Part III Reading Comprehension (40 minutes)
+Section A Banked Cloze
+Directions: In this section, there is a passage with blanks.
+Volunteers can make a (5) ______ contribution to their communities.
+A) valuable B) however C) ensure D) remain E) timely F) submit
+5. ______
+答案：A
+
+Section C Careful Reading
+Passage One
+Questions 6 to 7 are based on the following passage.
+A study found that short walks after meals can help people control blood sugar. The effect was strongest after dinner.
+6. What can short walks after meals help control?
+A. Blood sugar.
+B. Body weight.
+C. Sleep quality.
+D. Heart rate.
+答案：A
+7. When was the effect strongest?
+A. After breakfast.
+B. After lunch.
+C. After dinner.
+D. Before bed.
+答案：C
+
+Part IV Translation (30 minutes)
+Directions: Translate the following passage into English.
+中国的茶文化历史悠久，饮茶不仅是一种生活习惯，也是一种社交方式。
+参考译文：
+China's tea culture has a long history. Drinking tea is not only a daily habit but also a way of socializing.
+
+参考答案
+1-2 AB
+3-4 BA
+5 A
+6-7 AC

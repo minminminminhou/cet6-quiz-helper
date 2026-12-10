@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "meta": {
+    "name": "JSON 题库格式示例（仅演示格式，不是练习题库）"
+  },
+  "groups": [
+    {
+      "category": "reading",
+      "subtype": "careful-reading",
+      "title": "仔细阅读 · 示例",
+      "passage": "Many students believe that studying longer always leads to better results. However, research suggests that the quality of study time matters more than the quantity. Short, focused sessions with regular breaks can be more effective than hours of distracted reading.",
+      "questions": [
+        {
+          "number": 1,
+          "stem": "What does the passage say matters more than the quantity of study time?",
+          "options": {
+            "A": "The quality of study time.",
+            "B": "The length of the textbook.",
+            "C": "The number of classmates.",
+            "D": "The time of the exam."
+          },
+          "answer": "A",
+          "explanation": "第一句指出，研究认为学习时间的质量比数量更重要。"
+        }
+      ]
+    },
+    {
+      "category": "writing",
+      "subtype": "letter",
+      "title": "写作 · 应用文 · 示例",
+      "questions": [
+        {
+          "number": 1,
+          "stem": "Directions: Suppose you are Li Ming. Write a letter to your friend to recommend a book. You should write at least 150 words but no more than 200 words.",
+          "answerText": "Dear Tom,\n\nI am writing to recommend a book that I have recently read...",
+          "explanation": "建议信要说明推荐理由，并给出具体例子。"
+        }
+      ]
+    }
+  ]
+}
