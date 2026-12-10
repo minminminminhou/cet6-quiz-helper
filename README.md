@@ -33,18 +33,23 @@
 | `assets/parser.js` | 文本/JSON 题库解析与自动分类 |
 | `assets/real-bank.js` | 内置真题库（21 套） |
 | `assets/real-audio.js` | 真题原声映射（题组 id → 音频、篇目、起止秒） |
+| `assets/audio/` | 147 段真题原声 mp3（每套 7 篇，按篇切好） |
 | `tts-server.js` / `synth.ps1` | 本机语音服务，只监听 127.0.0.1:17655 |
 | `launch.ps1` / `launch.vbs` | 启动入口 |
 | `题库格式示例.txt` / `题库JSON示例.json` | 导入格式演示，不是题库 |
 | `说明.md` | 完整使用说明 |
 
+## 听力原声
+
+`assets/audio/` 带 147 段真题原声，21 套 × 每套 7 篇，全部按 `real-audio.js` 的题组切好，进题组播的就是本篇那一段。
+
+- 从原卷 HLS（`listening.lazynote.cn/cet6/<套号>/index.m3u8`）整卷下载后用 ffmpeg 按映射时间轴切段
+- 仓库版为 64 kbps 单声道，147 段共约 226 MB，人声清晰、体积减到一半；本机原版 128 kbps 另存 `D:\DoubaoData\cet6-audio\clips`
+
 ## 这个仓库里没有的东西
 
 - `tts-cache/`：本机语音生成的 WAV 缓存，可随时删除，不入库
-- `assets/audio/`：147 段真题原声（本地已清理，只留 `real-audio.js` 的切分映射）
 
 ## 关于真题
 
-内置 21 套真题与答案来自公开流传的备考资料，作者整理、校对、去重后编成 `real-bank.js`，供个人学习使用；原文与录音版权归原考试机构/出版方，本仓库只做学习用途的整理与索引，不做商业使用。
-
-听力原声（147 段 mp3）未入库：本机 `assets/audio` 指向 `D:\DoubaoData\cet6-audio\clips`，该目录已在清理时删除，仓库里只保留 `real-audio.js` 的题组→篇目→起止秒映射，重新抓到音频后按映射切回即可。
+内置 21 套真题与答案来自公开流传的备考资料，作者整理、校对、去重后编成 `real-bank.js`；音频来自公开的听力资源站。原文与录音版权归原考试机构/出版方，本仓库只做学习用途的整理，不做商业使用，如有异议可联系删除。
