@@ -1982,19 +1982,14 @@
     const unitIdx = units.indexOf(unit);
     const isLastUnit = units.length <= 1 || unitIdx === units.length - 1;
     if (isLastUnit) {
-      // 最后一篇提交后停表：复盘答案不再计入做题时间
+      // 最后一篇提交后停表：对答案、看原文和错题不再计入做题时间
       session.timeFrozen = true;
       stopTimer();
     }
     renderQuiz();
-    if (isLastUnit && units.length <= 1) {
-      // 只练一篇时，提交本篇就等于交卷
-      setTimeout(() => {
-        if (!session || session.finished) return;
-        toast('本篇已提交，正在生成练习报告');
-        doFinish();
-      }, 700);
-    }
+    toast(isLastUnit && units.length <= 1
+      ? '本篇已提交，计时已停。看完原文和错题后，点右下角「交卷」出练习报告'
+      : '本篇已提交，答案和解析已显示');
   }
 
   function renderChoiceFeedback(item, ans) {
@@ -2531,6 +2526,12 @@
   /* ------------------------------------------------------------------ */
   function requestFinish() {
     if (!session) return;
+    // 所有篇目都已“提交本篇”，交卷不再弹未作答确认，直接出报告
+    const submittedIds = {};
+    listeningUnits().forEach(u => {
+      if (session.submittedUnits && session.submittedUnits[u.g.id]) u.ids.forEach(id => { submittedIds[id] = true; });
+    });
+    if (session.ids.length && session.ids.every(id => submittedIds[id])) { doFinish(); return; }
     let missing = 0, pending = 0;
     session.ids.forEach(id => {
       const item = getItemMap()[id];
@@ -3824,5 +3825,7 @@
   /* ------------------------------------------------------------------ */
   init();
 })();
+
+
 
 
