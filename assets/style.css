@@ -635,7 +635,7 @@ body::before {
 .passage-text p { margin: 0 0 12px; }
 .passage-text p:last-child { margin-bottom: 0; }
 .passage-text .para-label { color: var(--gold); font-family: var(--sans); font-size: 11px; font-weight: 750; margin-right: 4px; }
-.passage-text .blank { display: inline-block; min-width: 50px; border-bottom: 1.5px solid #b7a98f; margin: 0 3px; text-align: center; color: var(--green); font-family: var(--sans); font-size: 12px; font-weight: 700; }
+.passage-text .blank { display: inline; margin: 0 1px; color: var(--green); font-family: var(--sans); font-size: 13px; font-weight: 700; letter-spacing: .04em; }
 .answer-pane { min-width: 0; }
 .question-card { padding: 27px 30px 25px; border: 1px solid var(--line); border-radius: 17px; background: var(--card); box-shadow: var(--shadow-sm); }
 .q-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -1266,3 +1266,29 @@ body::before {
 .record-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 900px) { .record-info { grid-template-columns: 1fr; } .origin-notice { margin: 8px 12px 0; } }
 .origin-notice .notice-btn { margin-left: 8px; vertical-align: middle; }
+
+/* --- 原文高亮 / 本题笔记 --- */
+.passage-text p { white-space: pre-wrap; }
+mark.hl { background: linear-gradient(180deg, rgba(255, 214, 102, .18), rgba(255, 196, 64, .58)); color: inherit; padding: 1px 0; border-radius: 2px; box-shadow: inset 0 -1px 0 rgba(196, 140, 20, .35); cursor: pointer; }
+mark.hl:hover { background: rgba(255, 196, 64, .38); }
+.passage-tools { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.hl-hint { color: var(--muted-2); font-size: 9.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.passage-clear { border: 0; background: transparent; color: #96631c; font-size: 9.5px; cursor: pointer; text-decoration: underline; padding: 0; }
+.passage-clear[hidden] { display: none; }
+.hl-bar { position: fixed; z-index: 9999; display: flex; gap: 4px; padding: 5px; border-radius: 9px; background: #22312b; box-shadow: 0 10px 28px rgba(0, 0, 0, .28); }
+.hl-bar[hidden] { display: none; }
+.hl-bar button { border: 0; border-radius: 6px; padding: 5px 9px; font-size: 11px; background: transparent; color: #eaf1ec; cursor: pointer; }
+.hl-bar button[data-hl-apply] { background: #e0b166; color: #22312b; font-weight: 700; }
+.transcript-tools { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 6px; }
+.transcript-text p { margin: 0 0 8px; }
+.q-note-card { margin-top: 12px; padding: 14px 16px; }
+.q-note-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.q-note-head span { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 650; color: var(--ink); }
+.q-note-head small { color: var(--muted-2); font-size: 9.5px; }
+.q-note-input { width: 100%; min-height: 64px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; font-family: var(--sans); font-size: 12px; line-height: 1.7; color: var(--ink); background: var(--card-soft); }
+.q-note-input:focus { outline: none; border-color: #bcd8cd; background: #fff; }
+.qnav-btn { position: relative; }
+.qnav-btn.has-note::after { content: ""; position: absolute; top: 3px; right: 3px; width: 4px; height: 4px; border-radius: 50%; background: #d9a441; }
+.review-note { margin-top: 10px; padding: 9px 11px; border-left: 2px solid #d9a441; background: #fdf8ec; font-size: 12px; line-height: 1.7; color: #5b5138; white-space: pre-wrap; }
+.q-note-card.compact { margin-top: 10px; padding: 10px 12px; background: var(--card-soft); box-shadow: none; }`r`n.q-note-card.compact .q-note-head { margin-bottom: 6px; }`r`n.q-note-card.compact .q-note-input { background: #fff; min-height: 52px; }
+.q-note-details { margin-top: 10px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--card-soft); }`r`n.q-note-details > summary { display: flex; align-items: center; gap: 6px; padding: 9px 0; list-style: none; cursor: pointer; font-size: 11px; font-weight: 650; color: var(--muted); }`r`n.q-note-details > summary::-webkit-details-marker { display: none; }`r`n.q-note-details[open] > summary { margin-bottom: 8px; border-bottom: 1px dashed var(--line); color: var(--ink); }`r`n.q-note-details .q-note-input { margin-bottom: 10px; background: #fff; }`r`n.note-dot { display: inline-block; width: 5px; height: 5px; margin-left: 2px; border-radius: 50%; background: #d9a441; }

@@ -18,6 +18,8 @@
   const DRAFTS_KEY = 'cet6.drafts.v1';
   const PREFS_KEY = 'cet6.prefs.v1';
   const LIVE_KEY = 'cet6.live.v1';
+  const MARKS_KEY = 'cet6.marks.v1';
+  const NOTES_KEY = 'cet6.notes.v1';
   // file:// 打开时回落到本机服务；用 http 打开时跟随当前来源，手机访问也能走到电脑上的 SAPI 服务
   const TTS_SERVER = location.protocol === 'file:' ? 'http://127.0.0.1:17655' : location.origin;
   const DAY_MS = 86400000;
@@ -222,11 +224,14 @@
     wrongFilter: 'all',
     resultFilter: 'all',
     result: null,
+    marks: {},
+    notes: {},
     ttsRate: 0.95
   };
   let session = null;
   let timerHandle = null;
   let draftTimer = null;
+  let noteTimer = null;
   let ttsState = { speaking: false, groupId: null };
   let ttsReady = null;         // null=未检测，true/false=服务可用性
   let lastClozeSelect = null;  // 最近聚焦的选词填空下拉
@@ -339,12 +344,16 @@
     state.realRate = Number(state.prefs.realRate) || 1;
     state.showZh = !!state.prefs.showZh;
     state.live = storageGet(LIVE_KEY, null);
+    state.marks = storageGet(MARKS_KEY, {}) || {};
+    state.notes = storageGet(NOTES_KEY, {}) || {};
   }
 
   function saveBank() { storageSet(BANK_KEY, state.bank); }
   function saveProgress() { storageSet(PROGRESS_KEY, state.progress); }
   function saveDrafts() { storageSet(DRAFTS_KEY, state.drafts); }
   function savePrefs() { storageSet(PREFS_KEY, state.prefs); }
+  function saveMarks() { storageSet(MARKS_KEY, state.marks); }
+  function saveNotes() { storageSet(NOTES_KEY, state.notes); }
 
   function renderOriginNotice() {
     const bar = $('#originNotice');
@@ -950,13 +959,15 @@
       version: 1,
       origin: location.origin,
       exportedAt: new Date().toISOString(),
-      progress: state.progress
+      progress: state.progress,
+      marks: state.marks || {},
+      notes: state.notes || {}
     };
     downloadText('CET6-学习记录-' + todayKey().replace(/-/g, '') + '.json', JSON.stringify(payload, null, 2));
     toast('学习记录已导出');
   }
 
-  function mergeProgress(incoming) {
+  function mergeProgress(incoming, incomingMarks, incomingNotes) {
     if (!incoming || typeof incoming !== 'object') throw new Error('bad');
     const cur = state.progress;
     const inItems = incoming.items && typeof incoming.items === 'object' ? incoming.items : {};
@@ -994,6 +1005,21 @@
       };
     });
     cur.daily = daily;
+    if (incomingMarks && typeof incomingMarks === 'object') {
+      state.marks = state.marks || {};
+      Object.keys(incomingMarks).forEach(gid => {
+        const mine = state.marks[gid] || [];
+        (Array.isArray(incomingMarks[gid]) ? incomingMarks[gid] : []).forEach(m => {
+          if (m && !mine.some(x => Math.abs(x.s - m.s) < 2 && Math.abs(x.e - m.e) < 2)) mine.push(m);
+        });
+        state.marks[gid] = mine;
+      });
+      saveMarks();
+    }
+    if (incomingNotes && typeof incomingNotes === 'object') {
+      state.notes = Object.assign({}, incomingNotes, state.notes || {});
+      saveNotes();
+    }
     saveProgress();
   }
 
@@ -1010,7 +1036,7 @@
       reader.onload = () => {
         try {
           const data = JSON.parse(String(reader.result || '{}'));
-          mergeProgress(data.progress || data);
+          mergeProgress(data.progress || data, data.marks, data.notes);
           renderHome();
           renderBank();
           renderStats();
@@ -1610,8 +1636,9 @@
       const x = session.answers[id];
       const done = !!(x && (x.choice || (x.text && x.text.trim()) || x.graded));
       const wrong = !!(x && x.graded && !x.correct);
-      return '<button class="qnav-btn' + (done ? ' done' : '') + (wrong ? ' wrong' : '') + (idx === session.index ? ' current' : '') +
-        '" data-qindex="' + idx + '" title="第 ' + (idx + 1) + ' 题">' + (idx + 1) + '</button>';
+      const noted = !!(state.notes[id] && String(state.notes[id]).trim());
+      return '<button class="qnav-btn' + (done ? ' done' : '') + (wrong ? ' wrong' : '') + (noted ? ' has-note' : '') + (idx === session.index ? ' current' : '') +
+        '" data-qindex="' + idx + '" title="第 ' + (idx + 1) + ' 题' + (noted ? ' · 有笔记' : '') + '">' + (idx + 1) + '</button>';
     }).join('');
 
     const isReading = item.g.category === 'reading' && !!item.g.passage;
@@ -1625,7 +1652,9 @@
     let passageHtml = '';
     if (split) {
       passageHtml = '<div class="passage-pane"><div class="passage-card" data-passage-card><div class="passage-head"><span>READING PASSAGE</span><b>约 ' +
-        estimateWords(item.g.passage) + ' 词</b><button class="passage-toggle" data-action="toggle-passage" type="button">展开全文</button></div><div class="passage-text">' + renderPassage(item.g.passage) + '</div></div></div>';
+        estimateWords(item.g.passage) + ' 词</b><span class="passage-tools">' + passageToolsHtml(item.g.id) +
+        '<button class="passage-toggle" data-action="toggle-passage" type="button">展开全文</button></span></div>' +
+        '<div class="passage-text" data-gid="' + escapeAttr(item.g.id) + '">' + renderPassage(item.g.passage, item.g.id) + '</div></div></div>';
     }
 
     let audioHtml = '';
@@ -1646,7 +1675,7 @@
             '</select>' + ttsChipHtml() +
         '<button class="transcript-toggle" data-action="toggle-transcript">' + (showTranscript ? '隐藏原文' : '查看原文') + '</button></div>' +
         '<audio class="local-tts-audio" controls preload="none" style="display:none"></audio>' +
-        (item.g.passage ? '<div class="transcript-panel' + (showTranscript ? '' : ' hidden') + '">' + escapeHtml(item.g.passage) + '</div>' : '');
+        (item.g.passage ? transcriptHtml(item.g, showTranscript) : '');
       }
     }
 
@@ -1716,7 +1745,7 @@
       '<div>先看题干圈关键词</div><div>注意 but / however 后的信息</div><div>错题对照原文精听</div></div>' : '';
     $('#questionStage').innerHTML =
       '<div class="question-stage' + (split ? ' split' : '') + '">' + passageHtml +
-      '<div class="answer-pane">' + audioHtml + '<div class="question-card">' + questionBody + '</div>' + strategyHtml +
+      '<div class="answer-pane">' + audioHtml + '<div class="question-card">' + questionBody + '</div>' + noteHtml(item.q.id) + strategyHtml +
       '<div class="quiz-footer"><button class="btn btn-light" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + '>' + icon('arrow-right', '') + '上一题</button>' +
       '<span class="helper">键盘 A–O 选择 · ← → 切题</span>' +
       '<button class="btn btn-primary" data-action="next">' + (session.index === session.ids.length - 1 ? '交卷' : '下一题') + icon('arrow-right') + '</button></div>' +
@@ -1787,11 +1816,13 @@
           '</select>' + ttsChipHtml() +
           '<button class="transcript-toggle" data-action="toggle-transcript">' + (showTranscript ? '隐藏原文' : '查看原文') + '</button></div>' +
           '<audio class="local-tts-audio" controls preload="none" style="display:none"></audio>' +
-          '<div class="transcript-panel' + (showTranscript ? '' : ' hidden') + '">' + escapeHtml(g.passage) + '</div>';
+          transcriptHtml(g, showTranscript);
       }
     } else if (g.passage) {
       materialHtml = '<div class="group-passage-card" data-passage-card><div class="passage-head"><span>READING PASSAGE</span><b>约 ' +
-        estimateWords(g.passage) + ' 词</b><button class="passage-toggle" data-action="toggle-passage" type="button">展开全文</button></div><div class="passage-text">' + renderPassage(g.passage) + '</div></div>';
+        estimateWords(g.passage) + ' 词</b><span class="passage-tools">' + passageToolsHtml(g.id) +
+        '<button class="passage-toggle" data-action="toggle-passage" type="button">展开全文</button></span></div>' +
+        '<div class="passage-text" data-gid="' + escapeAttr(g.id) + '">' + renderPassage(g.passage, g.id) + '</div></div>';
     }
 
     const wordBank = (g.subtype === 'banked-cloze' && g.sharedOptions.length)
@@ -1848,7 +1879,7 @@
       return '<div class="group-question"><div class="q-meta"><span class="num">第 ' + q.number + ' 题</span>' +
         '<span class="type">' + escapeHtml(P.subtypeName(q.subtype)) + '</span></div>' +
         '<div class="stem' + (compact ? '' : ' stem-en') + '">' + renderStem(q.stem) + zhHint(q) + '</div>' +
-        answerHtml + renderChoiceFeedback(item, ans) + '</div>';
+        answerHtml + renderChoiceFeedback(item, ans) + noteHtml(q.id, true) + '</div>';
     }).join('');
 
     const footer = submitted
@@ -2014,14 +2045,205 @@
   function renderExplain(text) {
     return String(text || '').split(/\n{2,}/).map(p => '<p>' + escapeHtml(p).replace(/\n/g, '<br>') + '</p>').join('');
   }
-  function renderPassage(text) {
-    return String(text || '').split(/\n{2,}/).map(block => {
-      let html = escapeHtml(block);
-      html = html.replace(/\((\d{1,2})\)\s*_{2,}/g, '<span class="blank">($1)</span>');
-      html = html.replace(/^([A-G])[.、]\s+/gm, '<span class="para-label">$1</span> ');
-      html = html.replace(/\n/g, '<br>');
-      return '<p>' + html + '</p>';
+  function markListFor(gid, len) {
+    const list = (state.marks && state.marks[gid]) || [];
+    const ranges = [];
+    list.forEach(m => {
+      const s = Math.max(0, Math.min(len, Number(m.s) || 0));
+      const e = Math.max(0, Math.min(len, Number(m.e) || 0));
+      if (e > s) ranges.push({ s, e });
+    });
+    ranges.sort((a, b) => a.s - b.s);
+    const merged = [];
+    ranges.forEach(r => {
+      const last = merged[merged.length - 1];
+      if (last && r.s <= last.e) last.e = Math.max(last.e, r.e);
+      else merged.push({ s: r.s, e: r.e });
+    });
+    return merged;
+  }
+  function escapeRangeHtml(text, start, end, ranges) {
+    let out = '';
+    let pos = start;
+    ranges.forEach(r => {
+      const s = Math.max(r.s, start);
+      const e = Math.min(r.e, end);
+      if (e <= s) return;
+      if (s > pos) out += escapeHtml(text.slice(pos, s));
+      out += '<mark class="hl" data-hl="1">' + escapeHtml(text.slice(s, e)) + '</mark>';
+      pos = e;
+    });
+    if (pos < end) out += escapeHtml(text.slice(pos, end));
+    return out;
+  }
+  function renderPassage(text, gid) {
+    const raw = String(text || '');
+    const ranges = gid ? markListFor(gid, raw.length) : [];
+    const blocks = [];
+    const re = /\n{2,}/g;
+    let last = 0, m;
+    while ((m = re.exec(raw))) {
+      blocks.push({ s: last, e: m.index });
+      last = m.index + m[0].length;
+    }
+    blocks.push({ s: last, e: raw.length });
+    return blocks.map(b => {
+      let html = escapeRangeHtml(raw, b.s, b.e, ranges);
+      html = html.replace(/\((\d{1,2})\)(\s*)(_{2,})/g, (m, n, sp, u) => '<span class="blank">(' + n + ')' + sp + u + '</span>');
+      html = html.replace(/^([A-G])([.、])(\s+)/gm, '<span class="para-label">$1$2</span>$3');
+      return '<p data-s="' + b.s + '">' + html + '</p>';
     }).join('');
+  }
+
+  function passageRaw(gid) {
+    const g = state.bank.groups.find(x => x.id === gid);
+    return g ? String(g.passage || '') : '';
+  }
+  function hasMarks(gid) { return !!(state.marks[gid] && state.marks[gid].length); }
+  function passageOffset(box, node, offset) {
+    if (!node) return null;
+    let el = node.nodeType === 3 ? node.parentElement : node;
+    if (!el || !box.contains(el)) el = (node.parentElement || box);
+    const p = el.closest ? el.closest('p[data-s]') : null;
+    if (!p || !box.contains(p)) return null;
+    try {
+      const r = document.createRange();
+      r.setStart(p, 0);
+      if (node.nodeType === 1) {
+        const child = node.childNodes[Math.min(offset, Math.max(0, node.childNodes.length - 1))];
+        if (child) r.setEndBefore(child); else r.setEnd(node, 0);
+      } else {
+        r.setEnd(node, Math.min(offset, node.textContent.length));
+      }
+      return Number(p.dataset.s || 0) + r.toString().length;
+    } catch (e) { return null; }
+  }
+  function sentenceRange(raw, idx) {
+    const isEnd = ch => /[.!?。！？]/.test(ch);
+    let s = Math.max(0, Math.min(raw.length, idx));
+    let e = s;
+    while (s > 0 && !isEnd(raw[s - 1])) s--;
+    while (e < raw.length && !isEnd(raw[e])) e++;
+    if (e < raw.length) e++;
+    while (s < e && /\s/.test(raw[s])) s++;
+    while (e > s && /\s/.test(raw[e - 1])) e--;
+    return { s, e };
+  }
+  function refreshPassageBoxes(gid) {
+    const g = state.bank.groups.find(x => x.id === gid);
+    if (!g) return;
+    $$('.passage-text[data-gid]').forEach(box => {
+      if (box.dataset.gid !== gid) return;
+      const card = box.closest('.passage-card');
+      const top = card ? card.scrollTop : 0;
+      box.innerHTML = renderPassage(g.passage, gid);
+      if (card) card.scrollTop = top;
+    });
+    $$('[data-action="clear-marks"]').forEach(b => {
+      if (b.dataset.gid === gid) b.hidden = !hasMarks(gid);
+    });
+    const hint = $('.hl-hint[data-gid="' + gid + '"]');
+    if (hint) hint.textContent = hasMarks(gid) ? '已标记 ' + state.marks[gid].length + ' 处' : '点句子 / 划词高亮';
+  }
+  function addMark(gid, s, e) {
+    const raw = passageRaw(gid);
+    s = clamp(Math.round(s), 0, raw.length);
+    e = clamp(Math.round(e), 0, raw.length);
+    if (e - s < 2) return;
+    const list = (state.marks[gid] = state.marks[gid] || []);
+    if (list.some(m => Math.abs(m.s - s) < 2 && Math.abs(m.e - e) < 2)) return;
+    list.push({ s, e, at: Date.now() });
+    saveMarks();
+    refreshPassageBoxes(gid);
+  }
+  function removeMarkAt(gid, pos) {
+    const list = state.marks[gid] || [];
+    const kept = list.filter(m => !(pos >= m.s && pos <= m.e));
+    if (kept.length === list.length) return false;
+    state.marks[gid] = kept;
+    saveMarks();
+    refreshPassageBoxes(gid);
+    return true;
+  }
+  function clearMarks(gid) {
+    if (!hasMarks(gid)) return;
+    delete state.marks[gid];
+    saveMarks();
+    refreshPassageBoxes(gid);
+    toast('已清除本篇标记');
+  }
+  function caretOffsetFromPoint(box, x, y) {
+    let range = null;
+    if (document.caretRangeFromPoint) {
+      range = document.caretRangeFromPoint(x, y);
+    } else if (document.caretPositionFromPoint) {
+      const p = document.caretPositionFromPoint(x, y);
+      if (p) {
+        range = document.createRange();
+        range.setStart(p.offsetNode, p.offset);
+      }
+    }
+    if (!range || !box.contains(range.startContainer)) return null;
+    return passageOffset(box, range.startContainer, range.startOffset);
+  }
+  function toggleSentenceMark(gid, pos) {
+    if (removeMarkAt(gid, pos)) return;
+    const raw = passageRaw(gid);
+    const r = sentenceRange(raw, pos);
+    if (r.e - r.s < 2) return;
+    addMark(gid, r.s, r.e);
+  }
+  function selectionOffsets(box, sel) {
+    if (!sel || sel.isCollapsed) return null;
+    const r = sel.getRangeAt(0);
+    if (!box.contains(r.startContainer) || !box.contains(r.endContainer)) return null;
+    const s = passageOffset(box, r.startContainer, r.startOffset);
+    const e = passageOffset(box, r.endContainer, r.endOffset);
+    if (s == null || e == null || e - s < 2) return null;
+    return { s, e };
+  }
+  function hideHlBar() {
+    const bar = $('#hlBar');
+    if (bar) { bar.hidden = true; bar.removeAttribute('data-gid'); bar.removeAttribute('data-s'); bar.removeAttribute('data-e'); }
+  }
+  function showHlBar(box, sel, offsets) {
+    const bar = $('#hlBar');
+    if (!bar || !offsets) return;
+    const rect = sel.getRangeAt(0).getBoundingClientRect();
+    bar.dataset.gid = box.dataset.gid;
+    bar.dataset.s = String(offsets.s);
+    bar.dataset.e = String(offsets.e);
+    bar.hidden = false;
+    bar.style.top = Math.max(8, rect.top - 44) + 'px';
+    bar.style.left = Math.max(8, Math.min(window.innerWidth - 170, rect.left + rect.width / 2 - 70)) + 'px';
+  }
+  function handlePassagePointer(e) {
+    const box = e.target.closest ? e.target.closest('.passage-text[data-gid]') : null;
+    if (!box) return;
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed) {
+      const offs = selectionOffsets(box, sel);
+      if (offs) { showHlBar(box, sel, offs); return; }
+    }
+    if (e.type === 'click') {
+      const pos = caretOffsetFromPoint(box, e.clientX, e.clientY);
+      if (pos == null) return;
+      toggleSentenceMark(box.dataset.gid, pos);
+    }
+  }
+  function passageToolsHtml(gid) {
+    return '<span class="hl-hint" data-gid="' + escapeAttr(gid) + '">' +
+      (hasMarks(gid) ? '已标记 ' + state.marks[gid].length + ' 处' : '点句子 / 划词高亮') + '</span>' +
+      '<button class="passage-clear" data-action="clear-marks" data-gid="' + escapeAttr(gid) + '"' + (hasMarks(gid) ? '' : ' hidden') + '>清除标记</button>';
+  }
+  function noteHtml(qid, compact) {
+    const val = state.notes[qid] || '';
+    const field = '<textarea class="q-note-input" data-note-input="' + escapeAttr(qid) + '" rows="' + (compact ? 2 : 3) + '" placeholder="写定位句、排除理由、生词或错因…">' + escapeHtml(val) + '</textarea>';
+    if (compact) {
+      return '<details class="q-note-details"' + (val ? ' open' : '') + '><summary>' + icon('file') + '本题笔记' +
+        (val ? '<i class="note-dot"></i>' : '') + '</summary>' + field + '</details>';
+    }
+    return '<div class="question-card q-note-card"><div class="q-note-head"><span>' + icon('file') + '本题笔记</span><small>自动保存到本机</small></div>' + field + '</div>';
   }
 
   /* ------------------------------------------------------------------ */
@@ -2045,6 +2267,12 @@
     const info = window.CET6_AUDIO[g.id];
     return info && info.file ? info : null;
   }
+  function transcriptHtml(g, show) {
+    if (!g || !g.passage) return '';
+    return '<div class="transcript-panel' + (show ? '' : ' hidden') + '">' +
+      '<div class="transcript-tools">' + passageToolsHtml(g.id) + '</div>' +
+      '<div class="passage-text transcript-text" data-gid="' + escapeAttr(g.id) + '">' + renderPassage(g.passage, g.id) + '</div></div>';
+  }
   function realAudioHtml(g, showTranscript) {
     const info = realAudioInfo(g);
     if (!info) return null;
@@ -2061,7 +2289,7 @@
       '<select class="listen-rate" data-real-rate title="播放速度">' +
       [0.75, 1, 1.25, 1.5].map(r => '<option value="' + r + '"' + (Math.abs((state.realRate || 1) - r) < 0.01 ? ' selected' : '') + '>' + r + '×</option>').join('') +
       '</select><span class="real-audio-tag">' + escapeHtml(info.set || '') + '</span></div>' +
-      (g.passage ? '<div class="transcript-panel' + (showTranscript ? '' : ' hidden') + '">' + escapeHtml(g.passage) + '</div>' : '');
+      (g.passage ? transcriptHtml(g, showTranscript) : '');
   }
   function wireRealAudio() {
     const audio = $('.real-audio');
@@ -2492,6 +2720,7 @@
         (d.userText ? '<div class="review-writing"><b>我的作答：</b><br>' + escapeHtml(d.userText) + '</div>' : '') +
         (d.answerText ? '<div class="review-ref"><b>参考：</b><br>' + escapeHtml(d.answerText) + '</div>' : '') +
         (d.explanation ? '<div class="review-explanation">' + escapeHtml(d.explanation) + '</div>' : '') +
+        (state.notes[d.id] ? '<div class="review-note"><b>我的笔记：</b><br>' + escapeHtml(state.notes[d.id]) + '</div>' : '') +
         '</div></div>';
     }).join('');
   }
@@ -2943,6 +3172,20 @@
     document.addEventListener('change', handleChange);
     document.addEventListener('input', handleInput);
     document.addEventListener('keydown', handleKeydown);
+    document.addEventListener('click', handlePassagePointer);
+    document.addEventListener('mousedown', e => {
+      if (!(e.target.closest && e.target.closest('#hlBar'))) hideHlBar();
+    });
+    document.addEventListener('selectionchange', () => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.anchorNode) return;
+      const anchorEl = sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode;
+      if (!anchorEl || !anchorEl.closest) return;
+      const box = anchorEl.closest('.passage-text[data-gid]');
+      if (!box) return;
+      const offs = selectionOffsets(box, sel);
+      if (offs) showHlBar(box, sel, offs);
+    });
     document.addEventListener('focusin', e => {
       const t = e.target;
       if (t && t.matches && t.matches('[data-select-q]')) lastClozeSelect = t;
@@ -3218,6 +3461,23 @@
       }
       return;
     }
+    if (target.closest('[data-action="clear-marks"]')) {
+      const gid = target.closest('[data-action="clear-marks"]').dataset.gid;
+      if (gid) clearMarks(gid);
+      return;
+    }
+    if (target.closest('[data-hl-apply]')) {
+      const bar = $('#hlBar');
+      if (bar && bar.dataset.gid) addMark(bar.dataset.gid, Number(bar.dataset.s), Number(bar.dataset.e));
+      try { window.getSelection().removeAllRanges(); } catch (e) {}
+      hideHlBar();
+      return;
+    }
+    if (target.closest('[data-hl-cancel]')) {
+      try { window.getSelection().removeAllRanges(); } catch (e) {}
+      hideHlBar();
+      return;
+    }
     // 词库点词 → 填入当前空
     const wb = target.closest('[data-wb-key]');
     if (wb) {
@@ -3404,6 +3664,14 @@
       draftTimer = setTimeout(saveDrafts, 400);
       const wc = target.closest('.writing-area') && target.closest('.writing-area').querySelector('.word-count');
       if (wc) wc.textContent = countWords(target.value) + ' 词';
+      return;
+    }
+    if (target.matches('[data-note-input]')) {
+      const qid = target.dataset.noteInput;
+      if (!qid) return;
+      state.notes[qid] = target.value;
+      clearTimeout(noteTimer);
+      noteTimer = setTimeout(saveNotes, 400);
       return;
     }
     if (target.classList.contains('import-group-title')) {
