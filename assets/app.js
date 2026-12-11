@@ -358,6 +358,20 @@
     }
     bar.textContent = msg;
     bar.hidden = !msg;
+    if (msg && location.protocol === 'file:') {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-light btn-xs notice-btn';
+      btn.textContent = '切到 127.0.0.1 入口';
+      btn.addEventListener('click', () => {
+        btn.disabled = true;
+        fetch('http://127.0.0.1:17655/health', { mode: 'no-cors', cache: 'no-store' })
+          .then(() => { location.href = 'http://127.0.0.1:17655/'; })
+          .catch(() => { btn.disabled = false; toast('本机服务没起来，请用桌面「CET6刷题助手」快捷方式打开', 'warn'); });
+      });
+      bar.appendChild(document.createTextNode(' '));
+      bar.appendChild(btn);
+    }
   }
 
   function init() {
