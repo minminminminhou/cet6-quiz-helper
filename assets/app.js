@@ -594,11 +594,13 @@
       if (!item || !item.g) return;
       if (seen.has(item.g.id)) return;
       seen.add(item.g.id);
-      const all = item.g.questions.every(q => {
+      const total = item.g.questions.length;
+      const answered = item.g.questions.filter(q => {
         const p = state.progress.items[q.id];
         return p && p.seen > 0;
-      });
-      if (all) markGroupDone(item.g.id);
+      }).length;
+      // 答过大半（至少 60%）就算做过，避免“只差一题”又整篇重发
+      if (answered && answered >= Math.ceil(total * 0.6)) markGroupDone(item.g.id);
     });
   }
   function doneUnitCount() {
@@ -819,7 +821,9 @@
       const rec = groupRecord(g.id);
       const touched = groupAnsweredCount(g);
       const doneBadge = rec
-        ? '<span class="badge done">已做 ' + (rec.accuracy == null ? '完成' : rec.accuracy + '%') + '</span>'
+        ? '<span class="badge done">' + (rec.answered && rec.total && rec.answered < rec.total
+            ? '已做 ' + rec.answered + '/' + rec.total
+            : '已做 ' + (rec.accuracy == null ? '完成' : rec.accuracy + '%')) + '</span>'
         : (touched ? '<span class="badge neutral">做过 ' + touched + '/' + g.questions.length + ' 题</span>' : '');
       const source = g.source === 'builtin' ? '内置示例' : (g.source === 'text' ? '文本导入' : '题库导入');
       return '<div class="bank-group" style="--accent:' + a.accent + ';--soft:' + a.soft + '">' +
