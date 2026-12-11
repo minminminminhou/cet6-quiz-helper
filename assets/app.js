@@ -238,7 +238,7 @@
   /* 初始化                                                              */
   /* ------------------------------------------------------------------ */
   function defaultProgress() {
-    return { items: {}, attempts: [], daily: {}, wrong: {}, history: {}, lastResult: null };
+    return { items: {}, attempts: [], daily: {}, wrong: {}, history: {}, done: {}, lastResult: null };
   }
 
   function normalizeLoadedProgress(raw) {
@@ -248,6 +248,7 @@
     p.daily = p.daily && typeof p.daily === 'object' ? p.daily : {};
     p.wrong = p.wrong && typeof p.wrong === 'object' ? p.wrong : {};
     p.history = p.history && typeof p.history === 'object' ? p.history : {};
+    p.done = p.done && typeof p.done === 'object' ? p.done : {};
     for (const id of Object.keys(p.items)) {
       const it = p.items[id] || {};
       it.seen = Number(it.seen) || 0;
@@ -345,12 +346,27 @@
   function saveDrafts() { storageSet(DRAFTS_KEY, state.drafts); }
   function savePrefs() { storageSet(PREFS_KEY, state.prefs); }
 
+  function renderOriginNotice() {
+    const bar = $('#originNotice');
+    if (!bar) return;
+    const host = location.hostname;
+    let msg = '';
+    if (location.protocol === 'file:') {
+      msg = '你现在是直接双击 index.html 打开的（file://），这个入口的做题记录和桌面「CET6刷题助手」快捷方式（127.0.0.1:17655）不是同一份。建议用快捷方式打开；已经做过的记录可以在「学习统计 → 导出学习记录」里搬到另一个入口。';
+    } else if (host !== '127.0.0.1' && host !== 'localhost') {
+      msg = '你现在通过 ' + location.host + ' 访问，做题记录只存在这个地址下，和本机 127.0.0.1 的记录不互通。手机和平板各自独立。';
+    }
+    bar.textContent = msg;
+    bar.hidden = !msg;
+  }
+
   function init() {
     loadState();
     bindEvents();
     updateNavBadge();
     renderHome();
     renderResumeSlot();
+    renderOriginNotice();
     probeTts();
     if (!storageOK) {
       setTimeout(() => toast('当前浏览器限制了本地存储。题库可以正常使用，但刷新后可能丢失记录；建议导出备份。', 'warn', 6500), 800);
@@ -537,6 +553,58 @@
       rate: attempts ? Math.round((score / attempts) * 100) : null
     };
   }
+  /* 篇（题组）级别：判断“这一篇是否已经做过” */
+  function groupItems(g) { return (g.questions || []).map(q => ({ q, g })); }
+  function groupRecord(gid) { return (state.progress.done || {})[gid] || null; }
+  function isGroupDone(gid) { return !!groupRecord(gid); }
+  function groupAnsweredCount(g) {
+    return (g.questions || []).filter(q => {
+      const p = state.progress.items[q.id];
+      return p && p.seen > 0;
+    }).length;
+  }
+  function markGroupDone(gid) {
+    const g = state.bank.groups.find(x => x.id === gid);
+    if (!g || !g.questions.length) return;
+    let answered = 0, correct = 0;
+    g.questions.forEach(q => {
+      const p = state.progress.items[q.id];
+      if (!p || !p.seen) return;
+      answered++;
+      if (p.lastCorrect) correct++;
+    });
+    if (!answered) return;
+    state.progress.done = state.progress.done || {};
+    state.progress.done[gid] = {
+      at: Date.now(),
+      total: g.questions.length,
+      answered,
+      correct,
+      accuracy: Math.round((correct / answered) * 100),
+      title: g.title,
+      category: g.category,
+      subtype: g.subtype
+    };
+    saveProgress();
+  }
+  function markSessionGroups(ids, map) {
+    const seen = new Set();
+    (ids || []).forEach(id => {
+      const item = map[id];
+      if (!item || !item.g) return;
+      if (seen.has(item.g.id)) return;
+      seen.add(item.g.id);
+      const all = item.g.questions.every(q => {
+        const p = state.progress.items[q.id];
+        return p && p.seen > 0;
+      });
+      if (all) markGroupDone(item.g.id);
+    });
+  }
+  function doneUnitCount() {
+    return Object.keys(state.progress.done || {}).filter(gid => state.bank.groups.some(g => g.id === gid)).length;
+  }
+
   function overallStats() {
     const items = allItems();
     const s = statsForItems(items);
@@ -675,7 +743,13 @@
         const subItems = items.filter(i => i.q.subtype === subId);
         const ss = statsForItems(subItems);
         const disabled = !subItems.length;
-        const meta = disabled ? '暂无题目' : (ss.attempts ? subItems.length + ' 题 · 正确率 ' + ss.rate + '%' : subItems.length + ' 题');
+        const subGroups = state.bank.groups.filter(g => g.subtype === subId && top.categories.indexOf(g.category) >= 0 && (g.questions || []).length);
+        const unitMode = (top.id === 'listening' || top.id === 'reading') && subGroups.some(g => g.questions.length > 1);
+        const doneG = subGroups.filter(g => isGroupDone(g.id)).length;
+        const meta = disabled ? '暂无题目'
+          : (subItems.length + ' 题' +
+            (unitMode ? ' · 已练 ' + doneG + '/' + subGroups.length + ' 篇' : '') +
+            (ss.attempts ? ' · 正确率 ' + ss.rate + '%' : ''));
         return '<button class="subtype-row" ' + (disabled ? 'disabled' : '') +
           ' data-start-top="' + escapeAttr(top.id) + '" data-start-subtype="' + escapeAttr(subId) + '">' +
           '<span class="sub-name">' + escapeHtml(displaySubtype(top.id, subId)) + '</span>' +
@@ -723,8 +797,11 @@
     ].map(([label, value, cls]) => '<div class="summary-item ' + cls + '"><strong>' + value + '</strong><span>' + label + '</span></div>').join('');
 
     $$('#bankFilters .chip').forEach(c => c.classList.toggle('active', c.dataset.bankFilter === state.bankFilter));
+    const STATUS_FILTERS = ['all', 'undone', 'done'];
     const filtered = groups.filter(g => {
-      if (state.bankFilter !== 'all' && g.category !== state.bankFilter) return false;
+      if (state.bankFilter === 'undone' && isGroupDone(g.id)) return false;
+      if (state.bankFilter === 'done' && !isGroupDone(g.id)) return false;
+      if (STATUS_FILTERS.indexOf(state.bankFilter) < 0 && g.category !== state.bankFilter) return false;
       return matchGroupSearch(g, state.bankSearch);
     });
 
@@ -739,13 +816,18 @@
     $('#bankList').innerHTML = filtered.map(g => {
       const a = accentFor(g.category);
       const missing = groupHasMissingAnswers(g);
+      const rec = groupRecord(g.id);
+      const touched = groupAnsweredCount(g);
+      const doneBadge = rec
+        ? '<span class="badge done">已做 ' + (rec.accuracy == null ? '完成' : rec.accuracy + '%') + '</span>'
+        : (touched ? '<span class="badge neutral">做过 ' + touched + '/' + g.questions.length + ' 题</span>' : '');
       const source = g.source === 'builtin' ? '内置示例' : (g.source === 'text' ? '文本导入' : '题库导入');
       return '<div class="bank-group" style="--accent:' + a.accent + ';--soft:' + a.soft + '">' +
         '<div class="bank-group-icon">' + icon(P.CATEGORIES[g.category] ? P.CATEGORIES[g.category].icon : 'book') + '</div>' +
         '<div class="bank-group-main"><div class="bank-group-title"><h3>' + escapeHtml(g.title) + '</h3>' +
         '<span class="badge">' + escapeHtml(P.categoryName(g.category)) + '</span>' +
         '<span class="badge neutral">' + escapeHtml(P.subtypeName(g.subtype)) + '</span>' +
-        (missing ? '<span class="badge warn">缺答案</span>' : '') + '</div>' +
+        (missing ? '<span class="badge warn">缺答案</span>' : '') + doneBadge + '</div>' +
         '<div class="bank-group-meta"><span>' + g.questions.length + ' 题</span><i class="dot-sep"></i><span>' + escapeHtml(source) + '</span>' +
         '<i class="dot-sep"></i><span>' + escapeHtml(clampText(g.questions[0] ? g.questions[0].stem : g.title, 42)) + '</span></div></div>' +
         '<div class="bank-group-actions"><button class="btn btn-light" data-bank-start="' + escapeAttr(g.id) + '">练这组</button>' +
@@ -844,9 +926,101 @@
     toast('题库 JSON 已导出');
   }
 
-  /* ------------------------------------------------------------------ */
-  /* 错题本                                                              */
-  /* ------------------------------------------------------------------ */
+  function exportProgress() {
+    const payload = {
+      type: 'cet6-progress',
+      version: 1,
+      origin: location.origin,
+      exportedAt: new Date().toISOString(),
+      progress: state.progress
+    };
+    downloadText('CET6-学习记录-' + todayKey().replace(/-/g, '') + '.json', JSON.stringify(payload, null, 2));
+    toast('学习记录已导出');
+  }
+
+  function mergeProgress(incoming) {
+    if (!incoming || typeof incoming !== 'object') throw new Error('bad');
+    const cur = state.progress;
+    const inItems = incoming.items && typeof incoming.items === 'object' ? incoming.items : {};
+    Object.keys(inItems).forEach(id => {
+      const a = cur.items[id];
+      const b = inItems[id] || {};
+      if (!a) { cur.items[id] = b; return; }
+      const bNewer = (b.lastAt || 0) > (a.lastAt || 0);
+      cur.items[id] = {
+        seen: Math.max(a.seen || 0, Number(b.seen) || 0),
+        correct: Math.max(a.correct || 0, Number(b.correct) || 0),
+        wrong: Math.max(a.wrong || 0, Number(b.wrong) || 0),
+        score: Math.max(a.score || 0, Number(b.score) || 0),
+        firstAt: Math.min(a.firstAt || Date.now(), b.firstAt || Date.now()),
+        lastAt: Math.max(a.lastAt || 0, b.lastAt || 0),
+        lastCorrect: bNewer ? b.lastCorrect : a.lastCorrect
+      };
+    });
+    ['wrong', 'done'].forEach(k => {
+      cur[k] = Object.assign({}, (incoming[k] && typeof incoming[k] === 'object') ? incoming[k] : {}, cur[k] || {});
+    });
+    const attempts = new Map();
+    (cur.attempts || []).concat(Array.isArray(incoming.attempts) ? incoming.attempts : []).forEach(x => {
+      if (x && x.id) attempts.set(x.id, x);
+    });
+    cur.attempts = Array.from(attempts.values()).sort((x, y) => (x.date || 0) - (y.date || 0)).slice(-80);
+    const daily = cur.daily || {};
+    Object.keys(incoming.daily || {}).forEach(k => {
+      const b = incoming.daily[k] || {};
+      const a = daily[k] || { answered: 0, correct: 0, score: 0 };
+      daily[k] = {
+        answered: Math.max(a.answered || 0, Number(b.answered) || 0),
+        correct: Math.max(a.correct || 0, Number(b.correct) || 0),
+        score: Math.max(a.score || 0, Number(b.score) || 0)
+      };
+    });
+    cur.daily = daily;
+    saveProgress();
+  }
+
+  function pickProgressFile() {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = '.json,application/json';
+    inp.style.display = 'none';
+    document.body.appendChild(inp);
+    inp.addEventListener('change', () => {
+      const f = inp.files && inp.files[0];
+      if (!f) { inp.remove(); return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(String(reader.result || '{}'));
+          mergeProgress(data.progress || data);
+          renderHome();
+          renderBank();
+          renderStats();
+          updateNavBadge();
+          toast('学习记录已合并到本机');
+        } catch (e) {
+          toast('这个文件不是学习记录备份', 'error');
+        }
+        inp.remove();
+      };
+      reader.onerror = () => { toast('文件读取失败', 'error'); inp.remove(); };
+      reader.readAsText(f);
+    });
+    inp.click();
+  }
+
+  function clearDoneMarks() {
+    askConfirm('清空「已做」标记', '会清空篇目完成标记，做过的篇会重新出现在练习里；错题本和正确率统计都保留。确定吗？', '清空标记', () => {
+      state.progress.done = {};
+      saveProgress();
+      renderHome();
+      renderBank();
+      renderStats();
+      toast('已清空「已做」标记');
+    });
+  }
+
+
   function wrongEntries() {
     const map = getItemMap();
     return Object.keys(state.progress.wrong).map(id => {
@@ -907,6 +1081,7 @@
     const days = Object.keys(state.progress.daily).filter(k => state.progress.daily[k] && state.progress.daily[k].answered > 0).length;
     $('#statTiles').innerHTML = [
       { label: '已练题目', value: overall.done, sub: '去重后的题目数', tint: '#e1f0e8' },
+      { label: '已练篇目', value: doneUnitCount(), sub: '共 ' + state.bank.groups.length + ' 篇，练过不再出', tint: '#eef3e6' },
       { label: '累计作答', value: overall.attempts, sub: '含重复练习', tint: '#e9f0ff' },
       { label: '总正确率', value: overall.rate == null ? '—' : overall.rate + '%', sub: '按每次作答计算', tint: '#fbf0d8' },
       { label: '连续练习', value: overall.streak + ' 天', sub: '保持节奏', tint: '#fbeaf4' }
@@ -951,6 +1126,17 @@
           '<div><button class="btn btn-light btn-xs" data-analyze-attempt="' + escapeAttr(a.id) + '">' + icon('sparkles') + 'AI 分析</button></div></div>';
       }).join('');
     }
+
+    const info = $('#recordInfo');
+    if (info) {
+      const originText = location.protocol === 'file:' ? 'file:// 直接打开（和快捷方式不互通）' : location.host;
+      info.innerHTML = [
+        ['当前入口', originText],
+        ['数据存放', storageOK ? '浏览器本地存储正常' : '浏览器禁用了本地存储'],
+        ['已做篇目', doneUnitCount() + ' / ' + state.bank.groups.length],
+        ['答题明细', overall.done + ' 题 · 累计 ' + overall.attempts + ' 次作答']
+      ].map(([k, v]) => '<div class="record-row"><span>' + k + '</span><b>' + escapeHtml(String(v)) + '</b></div>').join('');
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -992,26 +1178,39 @@
       toast('这个分类下暂时没有题目，先导入题库或换一个题型。', 'warn');
       return;
     }
-    const units = candidateUnits(candidates);
+    const allUnits = candidateUnits(candidates);
+    const willGroup = candidates.every(item => item.q.category === 'listening' || item.q.category === 'reading') &&
+      candidates.some(item => item.g.questions.length > 1);
+    // 只有按篇练习才套用“跳过做过的”；点单重练、错题本、写作翻译都不过滤
+    let includeDone = !willGroup || config.kind === 'group' || config.kind === 'wrong';
+    let units = includeDone ? allUnits : allUnits.filter(u => !isGroupDone(u.g.id));
+    if (!units.length) { units = allUnits; includeDone = true; }
     let defaultCount = units.length <= 3 ? 'all' : '3';
     if (config.kind === 'group') defaultCount = 'all';
     state.setup = {
       config,
       candidates,
+      allUnits,
       units,
+      includeDone,
       count: defaultCount,
       order: (config.kind === 'wrong' || config.kind === 'all' || config.kind === 'quick') ? 'random' : 'seq',
       feedback: 'instant'
     };
-    const willGroup = candidates.every(item => item.q.category === 'listening' || item.q.category === 'reading') &&
-      candidates.some(item => item.g.questions.length > 1);
     const feedbackBlock = $('#setupFeedbackBlock');
     if (feedbackBlock) feedbackBlock.style.display = willGroup ? 'none' : '';
     state.setup.willGroup = willGroup;
+    const doneBlock = $('#setupDone');
+    if (doneBlock && doneBlock.parentElement) {
+      doneBlock.parentElement.style.display = (willGroup && config.kind !== 'group' && config.kind !== 'wrong') ? '' : 'none';
+    }
+    const skippedNow = allUnits.length - units.length;
+    const skipNote = skippedNow > 0 ? ('；已自动跳过 ' + skippedNow + ' 篇做过的') : '';
     $('#setupTitle').textContent = config.label || '开始练习';
     $('#setupSub').textContent = willGroup
-      ? ('共 ' + units.length + ' 篇 · ' + candidates.length + ' 题；每篇的所有小题一起做')
-      : ('共 ' + candidates.length + ' 题；本次含写作/翻译，逐题作答，不合并成篇');
+      ? ('共 ' + units.length + ' 篇 · ' + candidates.length + ' 题；每篇的所有小题一起做' + skipNote)
+      : ('共 ' + candidates.length + ' 题；本次含写作/翻译，逐题作答，不合并成篇' + skipNote);
+    $$('#setupDone button').forEach(b => b.classList.toggle('active', (b.dataset.done === 'all') === !!includeDone));
     $$('#setupCount button').forEach(b => { b.classList.toggle('active', b.dataset.count === defaultCount); });
     $$('#setupOrder button').forEach(b => { b.classList.toggle('active', b.dataset.order === state.setup.order); });
     $$('#setupFeedback button').forEach(b => { b.classList.toggle('active', b.dataset.feedback === 'instant'); });
@@ -1033,14 +1232,38 @@
       b.disabled = n > available;
     });
     $('#setupSummary').innerHTML = '本次将练习 <b>' + take + '</b> 篇（共 ' + questions + ' 题，可用 ' + available + ' 篇） · ' + orderText + ' · ' + feedText +
-      '<br><span class="warn">同一篇文章/听力的所有小题会放在一起，不再拆成单题。</span>';
+      '<br><span class="warn">同一篇文章/听力的所有小题会放在一起，不再拆成单题。</span>' +
+      ((s.allUnits || []).length > available
+        ? '<br>本次已跳过 <b>' + ((s.allUnits || []).length - available) + '</b> 篇做过的；想重练可以在上面选「含做过的」。'
+        : '');
     $('#setupStart').disabled = take === 0;
+  }
+
+  function refreshSetupUnits() {
+    const s = state.setup;
+    if (!s || !s.willGroup) return;
+    const all = s.allUnits || candidateUnits(s.candidates);
+    s.allUnits = all;
+    let units = s.includeDone ? all : all.filter(u => !isGroupDone(u.g.id));
+    if (!units.length) { units = all; s.includeDone = true; }
+    s.units = units;
+    if (s.count !== 'all' && Number(s.count) > units.length) s.count = 'all';
+    $$('#setupCount button').forEach(b => b.classList.toggle('active', b.dataset.count === s.count));
+    $$('#setupDone button').forEach(b => b.classList.toggle('active', (b.dataset.done === 'all') === !!s.includeDone));
+    const skipped = all.length - units.length;
+    $('#setupSub').textContent = (s.willGroup
+      ? ('共 ' + units.length + ' 篇 · ' + s.candidates.length + ' 题；每篇的所有小题一起做')
+      : ('共 ' + s.candidates.length + ' 题；本次含写作/翻译，逐题作答，不合并成篇')) +
+      (skipped > 0 ? ('；已自动跳过 ' + skipped + ' 篇做过的') : '');
+    renderSetupSummary();
   }
 
   function startSetup() {
     if (!state.setup) return;
     const s = state.setup;
-    const units = s.units || candidateUnits(s.candidates);
+    const allUnits = s.allUnits || candidateUnits(s.candidates);
+    let units = s.includeDone ? allUnits : allUnits.filter(u => !isGroupDone(u.g.id));
+    if (!units.length) units = allUnits;
     const availableUnits = units.length;
     const takeUnits = s.count === 'all' ? availableUnits : Math.min(Number(s.count), availableUnits);
     let selectedUnits = s.order === 'random' ? shuffle(units) : units.slice();
@@ -1697,6 +1920,7 @@
     });
     if (!session.submittedUnits) session.submittedUnits = {};
     session.submittedUnits[unit.g.id] = true;
+    markGroupDone(unit.g.id);
     renderQuiz();
   }
 
@@ -2080,6 +2304,7 @@
         submitted: !!(ans && ans.submitted)
       });
     });
+    markSessionGroups(session.ids, map);
     const total = details.length;
     const scoreSum = details.reduce((s, d) => s + (d.status === 'correct' ? 1 : d.status === 'partial' ? d.score : 0), 0);
     const correctCount = details.filter(d => d.status === 'correct').length;
@@ -2824,6 +3049,9 @@
       });
       return;
     }
+    if (target.closest('#btnExportRecord')) { exportProgress(); return; }
+    if (target.closest('#btnImportRecord')) { pickProgressFile(); return; }
+    if (target.closest('#btnClearDone')) { clearDoneMarks(); return; }
     if (target.closest('#btnQuitQuiz')) {
       askConfirm('退出本次练习', '进度会暂存，之后可以从顶栏「继续上次」接着做；交卷前退出不会生成报告。', '退出', () => {
         saveLive();
@@ -2854,6 +3082,11 @@
       state.setup.order = btn.dataset.order;
       $$('#setupOrder button').forEach(b => b.classList.toggle('active', b === btn));
       renderSetupSummary(); return;
+    }
+    if (target.closest('#setupDone button')) {
+      const btn = target.closest('#setupDone button');
+      state.setup.includeDone = btn.dataset.done === 'all';
+      refreshSetupUnits(); return;
     }
     if (target.closest('#setupFeedback button')) {
       const btn = target.closest('#setupFeedback button');

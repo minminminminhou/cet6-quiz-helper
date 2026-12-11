@@ -61,6 +61,8 @@
     </div>
   </header>
 
+  <div class="origin-notice" id="originNotice" hidden></div>
+
   <main class="app" id="app">
     <!-- 首页 -->
     <section class="view active" id="view-home">
@@ -150,6 +152,8 @@
         <div class="search-box"><svg class="icon"><use href="#i-search"/></svg><input type="search" id="bankSearch" placeholder="搜索题组、题干或关键词"></div>
         <div class="filter-chips" id="bankFilters">
           <button class="chip active" data-bank-filter="all">全部</button>
+          <button class="chip" data-bank-filter="undone">未做</button>
+          <button class="chip" data-bank-filter="done">已做</button>
           <button class="chip" data-bank-filter="listening">听力</button>
           <button class="chip" data-bank-filter="reading">阅读</button>
           <button class="chip" data-bank-filter="writing">写作</button>
@@ -209,6 +213,15 @@
       <div class="panel">
         <div class="panel-head"><div><h2>最近练习记录</h2><p>每次交卷都会留一条记录</p></div><span class="panel-tag">HISTORY</span></div>
         <div id="attemptList"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><div><h2>本机记录与备份</h2><p>记录只存在当前入口地址下，换入口或换设备用导入</p></div><span class="panel-tag">LOCAL DATA</span></div>
+        <div class="record-info" id="recordInfo"></div>
+        <div class="record-actions">
+          <button class="btn btn-light btn-sm" id="btnExportRecord"><svg class="icon"><use href="#i-download"/></svg>导出学习记录</button>
+          <button class="btn btn-light btn-sm" id="btnImportRecord"><svg class="icon"><use href="#i-upload"/></svg>导入学习记录</button>
+          <button class="btn btn-ghost btn-sm" id="btnClearDone"><svg class="icon"><use href="#i-refresh"/></svg>清空「已做」标记</button>
+        </div>
       </div>
     </section>
 
@@ -270,6 +283,13 @@
         <div class="segmented" id="setupOrder">
           <button data-order="seq" class="active">按顺序</button>
           <button data-order="random">随机打乱</button>
+        </div>
+      </div>
+      <div class="setup-block">
+        <label>做过的篇目</label>
+        <div class="segmented" id="setupDone">
+          <button data-done="fresh" class="active">只练没做过的</button>
+          <button data-done="all">含做过的</button>
         </div>
       </div>
       <div class="setup-block" id="setupFeedbackBlock">

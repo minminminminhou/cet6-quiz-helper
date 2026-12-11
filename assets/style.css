@@ -538,7 +538,7 @@ body::before {
 /* ==========================================================================
    统计
    ========================================================================== */
-.stat-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+.stat-tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 18px; }
 .stat-tile { position: relative; padding: 20px 20px 18px; border: 1px solid var(--line); border-radius: 15px; background: var(--card); overflow: hidden; }
 .stat-tile::after { content: ""; position: absolute; right: -18px; bottom: -28px; width: 75px; height: 75px; border-radius: 50%; background: var(--tint, var(--green-soft)); opacity: .7; }
 .stat-tile .stat-label { color: var(--muted); font-size: 10.5px; }
@@ -1257,3 +1257,11 @@ body::before {
 .real-audio-controls .listen-rate { height: 30px; }
 .real-audio-tag { color: var(--muted); font-size: 10.5px; white-space: nowrap; }
 @media (max-width: 640px) { .real-audio-controls { flex-wrap: wrap; } .real-audio-tag { display: none; } }
+/* --- 已做标记 / 入口提示 / 记录备份 --- */
+.badge.done { background: #e2f0e6; color: #2f6b45; }
+.origin-notice { max-width: 1120px; margin: 10px auto 0; padding: 10px 16px; border: 1px solid #e7d6ae; border-radius: 10px; background: #fdf7e8; color: #7a5a1e; font-size: 11.5px; line-height: 1.65; }
+.record-info { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; padding: 2px 0 14px; }
+.record-row { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 6px; border-bottom: 1px dashed var(--line); font-size: 11.5px; color: var(--muted); }
+.record-row b { color: var(--ink); font-weight: 600; text-align: right; word-break: break-all; }
+.record-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 900px) { .record-info { grid-template-columns: 1fr; } .origin-notice { margin: 8px 12px 0; } }
