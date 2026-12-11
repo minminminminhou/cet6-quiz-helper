@@ -417,7 +417,8 @@
         title: session.title,
         groupedMode: session.groupedMode,
         listeningGrouped: session.listeningGrouped,
-        submittedUnits: session.submittedUnits || {}
+        submittedUnits: session.submittedUnits || {},
+        timeFrozen: !!session.timeFrozen
       }
     };
     try { localStorage.setItem(LIVE_KEY, JSON.stringify(state.live)); } catch (e) {}
@@ -469,15 +470,17 @@
       groupedMode: !!s.groupedMode,
       listeningGrouped: !!s.listeningGrouped,
       submittedUnits: s.submittedUnits || {},
+      timeFrozen: !!s.timeFrozen,
       finished: false
     };
     state.resultFilter = 'all';
+    state.markTarget = null;
     ttsState = { speaking: false, groupId: null };
     destroyHls();
     openTranscripts.clear();
     try { speechSynthesis.cancel(); } catch (e) {}
     showView('quiz');
-    startTimer();
+    if (session.timeFrozen) stopTimer(); else startTimer();
     toast('已恢复到上次离开的位置');
   }
 
@@ -1332,6 +1335,7 @@
       finished: false
     };
     state.resultFilter = 'all';
+    state.markTarget = null;
     ttsState = { speaking: false, groupId: null };
     destroyHls();
     openTranscripts.clear();
@@ -1876,8 +1880,12 @@
             escapeHtml(o.text) + '</span>' + mark + '</button>';
         }).join('') + '</div>';
       }
+      const markCount = (state.marks[g.id] || []).filter(m => m.q === q.id).length;
       return '<div class="group-question"><div class="q-meta"><span class="num">第 ' + q.number + ' 题</span>' +
-        '<span class="type">' + escapeHtml(P.subtypeName(q.subtype)) + '</span></div>' +
+        '<span class="type">' + escapeHtml(P.subtypeName(q.subtype)) + '</span>' +
+        (g.passage ? '<button type="button" class="q-mark-btn' + (state.markTarget === q.id ? ' active' : '') + (markCount ? ' has-marks' : '') +
+          '" data-mark-for="' + escapeAttr(q.id) + '" data-mark-gid="' + escapeAttr(g.id) + '" data-mark-num="' + escapeAttr(String(q.number)) +
+          '" data-count="' + markCount + '" title="点这里，再在原文点句子/划词，标成这道题的答案来源">' + icon('target') + '定位句</button>' : '') + '</div>' +
         '<div class="stem' + (compact ? '' : ' stem-en') + '">' + renderStem(q.stem) + zhHint(q) + '</div>' +
         answerHtml + renderChoiceFeedback(item, ans) + noteHtml(q.id, true) + '</div>';
     }).join('');
@@ -1970,7 +1978,23 @@
     if (!session.submittedUnits) session.submittedUnits = {};
     session.submittedUnits[unit.g.id] = true;
     markGroupDone(unit.g.id);
+    const units = listeningUnits();
+    const unitIdx = units.indexOf(unit);
+    const isLastUnit = units.length <= 1 || unitIdx === units.length - 1;
+    if (isLastUnit) {
+      // 最后一篇提交后停表：复盘答案不再计入做题时间
+      session.timeFrozen = true;
+      stopTimer();
+    }
     renderQuiz();
+    if (isLastUnit && units.length <= 1) {
+      // 只练一篇时，提交本篇就等于交卷
+      setTimeout(() => {
+        if (!session || session.finished) return;
+        toast('本篇已提交，正在生成练习报告');
+        doFinish();
+      }, 700);
+    }
   }
 
   function renderChoiceFeedback(item, ans) {
@@ -2045,32 +2069,29 @@
   function renderExplain(text) {
     return String(text || '').split(/\n{2,}/).map(p => '<p>' + escapeHtml(p).replace(/\n/g, '<br>') + '</p>').join('');
   }
-  function markListFor(gid, len) {
-    const list = (state.marks && state.marks[gid]) || [];
-    const ranges = [];
-    list.forEach(m => {
+  const HL_COLORS = ['#ffe08a', '#c4e7c9', '#c9dcff', '#f6cbe0', '#e3d2ff', '#ffdcb8'];
+  function marksFor(gid, len) {
+    const g = state.bank.groups.find(x => x.id === gid);
+    const qs = (g && g.questions) || [];
+    return ((state.marks && state.marks[gid]) || []).map(m => {
       const s = Math.max(0, Math.min(len, Number(m.s) || 0));
       const e = Math.max(0, Math.min(len, Number(m.e) || 0));
-      if (e > s) ranges.push({ s, e });
-    });
-    ranges.sort((a, b) => a.s - b.s);
-    const merged = [];
-    ranges.forEach(r => {
-      const last = merged[merged.length - 1];
-      if (last && r.s <= last.e) last.e = Math.max(last.e, r.e);
-      else merged.push({ s: r.s, e: r.e });
-    });
-    return merged;
+      const qi = m.q ? qs.findIndex(q => q.id === m.q) : -1;
+      return { s, e, q: m.q || '', n: m.n || '', color: qi >= 0 ? HL_COLORS[qi % HL_COLORS.length] : '' };
+    }).filter(m => m.e > m.s).sort((a, b) => a.s - b.s);
   }
   function escapeRangeHtml(text, start, end, ranges) {
     let out = '';
     let pos = start;
     ranges.forEach(r => {
-      const s = Math.max(r.s, start);
+      const s = Math.max(r.s, pos, start);
       const e = Math.min(r.e, end);
       if (e <= s) return;
       if (s > pos) out += escapeHtml(text.slice(pos, s));
-      out += '<mark class="hl" data-hl="1">' + escapeHtml(text.slice(s, e)) + '</mark>';
+      out += '<mark class="hl" data-hl="1"' +
+        (r.n ? ' data-n="' + escapeAttr(String(r.n)) + '"' : '') +
+        (r.color ? ' style="--hl:' + escapeAttr(r.color) + '"' : '') + '>' +
+        escapeHtml(text.slice(s, e)) + '</mark>';
       pos = e;
     });
     if (pos < end) out += escapeHtml(text.slice(pos, end));
@@ -2078,7 +2099,7 @@
   }
   function renderPassage(text, gid) {
     const raw = String(text || '');
-    const ranges = gid ? markListFor(gid, raw.length) : [];
+    const ranges = gid ? marksFor(gid, raw.length) : [];
     const blocks = [];
     const re = /\n{2,}/g;
     let last = 0, m;
@@ -2129,6 +2150,20 @@
     while (e > s && /\s/.test(raw[e - 1])) e--;
     return { s, e };
   }
+  function markTargetFor(gid) {
+    const g = state.bank.groups.find(x => x.id === gid);
+    if (!g || !state.markTarget) return '';
+    return (g.questions || []).some(q => q.id === state.markTarget) ? state.markTarget : '';
+  }
+  function refreshMarkButtons(gid) {
+    $$('[data-mark-for]').forEach(b => {
+      if (b.dataset.markGid !== gid) return;
+      const n = (state.marks[gid] || []).filter(m => m.q === b.dataset.markFor).length;
+      b.dataset.count = String(n);
+      b.classList.toggle('has-marks', n > 0);
+      b.classList.toggle('active', state.markTarget === b.dataset.markFor);
+    });
+  }
   function refreshPassageBoxes(gid) {
     const g = state.bank.groups.find(x => x.id === gid);
     if (!g) return;
@@ -2144,15 +2179,25 @@
     });
     const hint = $('.hl-hint[data-gid="' + gid + '"]');
     if (hint) hint.textContent = hasMarks(gid) ? '已标记 ' + state.marks[gid].length + ' 处' : '点句子 / 划词高亮';
+    refreshMarkButtons(gid);
   }
-  function addMark(gid, s, e) {
+  function addMark(gid, s, e, qid) {
     const raw = passageRaw(gid);
     s = clamp(Math.round(s), 0, raw.length);
     e = clamp(Math.round(e), 0, raw.length);
     if (e - s < 2) return;
-    const list = (state.marks[gid] = state.marks[gid] || []);
-    if (list.some(m => Math.abs(m.s - s) < 2 && Math.abs(m.e - e) < 2)) return;
-    list.push({ s, e, at: Date.now() });
+    const g = state.bank.groups.find(x => x.id === gid);
+    const q = qid && g ? (g.questions || []).find(x => x.id === qid) : null;
+    const list = (state.marks[gid] = (state.marks[gid] || []).slice());
+    const out = [];
+    list.forEach(m => {
+      if (m.e <= s || m.s >= e) { out.push(m); return; }
+      if (m.s < s) out.push(Object.assign({}, m, { e: s }));
+      if (m.e > e) out.push(Object.assign({}, m, { s: e }));
+    });
+    out.push({ s, e, q: q ? q.id : '', n: q ? q.number : '', at: Date.now() });
+    out.sort((a, b) => a.s - b.s);
+    state.marks[gid] = out;
     saveMarks();
     refreshPassageBoxes(gid);
   }
@@ -2191,7 +2236,7 @@
     const raw = passageRaw(gid);
     const r = sentenceRange(raw, pos);
     if (r.e - r.s < 2) return;
-    addMark(gid, r.s, r.e);
+    addMark(gid, r.s, r.e, markTargetFor(gid));
   }
   function selectionOffsets(box, sel) {
     if (!sel || sel.isCollapsed) return null;
@@ -2214,6 +2259,11 @@
     bar.dataset.s = String(offsets.s);
     bar.dataset.e = String(offsets.e);
     bar.hidden = false;
+    const qid = markTargetFor(box.dataset.gid);
+    const g = state.bank.groups.find(x => x.id === box.dataset.gid);
+    const q = qid && g ? (g.questions || []).find(x => x.id === qid) : null;
+    const applyBtn = bar.querySelector('[data-hl-apply]');
+    if (applyBtn) applyBtn.textContent = q ? '标为第 ' + q.number + ' 题' : '高亮所选';
     bar.style.top = Math.max(8, rect.top - 44) + 'px';
     bar.style.left = Math.max(8, Math.min(window.innerWidth - 170, rect.left + rect.width / 2 - 70)) + 'px';
   }
@@ -2232,8 +2282,15 @@
     }
   }
   function passageToolsHtml(gid) {
+    const g = state.bank.groups.find(x => x.id === gid);
+    const qs = (g && g.questions) || [];
+    const target = markTargetFor(gid);
+    const options = ['<option value="">通用标记</option>'].concat(qs.map(q =>
+      '<option value="' + escapeAttr(q.id) + '"' + (target === q.id ? ' selected' : '') + '>第 ' + escapeHtml(String(q.number)) + ' 题</option>'
+    )).join('');
     return '<span class="hl-hint" data-gid="' + escapeAttr(gid) + '">' +
       (hasMarks(gid) ? '已标记 ' + state.marks[gid].length + ' 处' : '点句子 / 划词高亮') + '</span>' +
+      '<select class="mark-target" data-mark-target="' + escapeAttr(gid) + '" title="高亮算哪个题的答案来源">' + options + '</select>' +
       '<button class="passage-clear" data-action="clear-marks" data-gid="' + escapeAttr(gid) + '"' + (hasMarks(gid) ? '' : ' hidden') + '>清除标记</button>';
   }
   function noteHtml(qid, compact) {
@@ -2711,7 +2768,7 @@
       }).join('');
       return '<div class="review-item"><div class="review-item-head" data-review-toggle>' +
         '<span class="review-status ' + statusClass + '">' + icon(statusIcon) + '</span>' +
-        '<div class="review-item-main"><h3>第 ' + d.index + ' 题 · ' + escapeHtml(clampText(d.stem, 120)) + '</h3>' +
+        '<div class="review-item-main"><h3>第 ' + (d.number || d.index) + ' 题 · ' + escapeHtml(clampText(d.stem, 120)) + '</h3>' +
         '<div class="review-item-sub"><span>' + escapeHtml(P.categoryName(d.category)) + ' · ' + escapeHtml(P.subtypeName(d.subtype)) + '</span>' +
         '<span>你的答案 <b class="' + (d.status === 'correct' ? 'good' : 'bad') + '">' + escapeHtml(userText) + '</b></span>' +
         '<span>正确答案 <b class="good">' + escapeHtml(correctText) + '</b></span>' +
@@ -2826,7 +2883,7 @@
     if (!selected.length) lines.push('本次没有错题。');
     selected.forEach((d, i) => {
       lines.push('');
-      lines.push((i + 1) + '. [' + P.categoryName(d.category) + ' · ' + P.subtypeName(d.subtype) + '] 第 ' + d.index + ' 题');
+      lines.push((i + 1) + '. [' + P.categoryName(d.category) + ' · ' + P.subtypeName(d.subtype) + '] 第 ' + (d.number || d.index) + ' 题');
       lines.push('题干：' + d.stem);
       if (d.stemZh) lines.push('题干翻译：' + d.stemZh);
       if (d.options && d.options.length) {
@@ -3461,6 +3518,17 @@
       }
       return;
     }
+    const markBtn = target.closest('[data-mark-for]');
+    if (markBtn) {
+      const qid = markBtn.dataset.markFor;
+      state.markTarget = state.markTarget === qid ? null : qid;
+      $$('[data-mark-target]').forEach(sel => { sel.value = state.markTarget || ''; });
+      $$('[data-mark-for]').forEach(b => b.classList.toggle('active', b.dataset.markFor === state.markTarget));
+      const card = $('.passage-card, .group-passage-card');
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      toast(state.markTarget ? '现在点原文句子或划词，就标成第 ' + (markBtn.dataset.markNum || '') + ' 题的答案来源' : '已退出定位句标记');
+      return;
+    }
     if (target.closest('[data-action="clear-marks"]')) {
       const gid = target.closest('[data-action="clear-marks"]').dataset.gid;
       if (gid) clearMarks(gid);
@@ -3468,7 +3536,7 @@
     }
     if (target.closest('[data-hl-apply]')) {
       const bar = $('#hlBar');
-      if (bar && bar.dataset.gid) addMark(bar.dataset.gid, Number(bar.dataset.s), Number(bar.dataset.e));
+      if (bar && bar.dataset.gid) addMark(bar.dataset.gid, Number(bar.dataset.s), Number(bar.dataset.e), markTargetFor(bar.dataset.gid));
       try { window.getSelection().removeAllRanges(); } catch (e) {}
       hideHlBar();
       return;
@@ -3602,6 +3670,15 @@
 
   function handleChange(e) {
     const target = e.target;
+    if (target.matches('[data-mark-target]')) {
+      state.markTarget = target.value || null;
+      $$('[data-mark-target]').forEach(sel => { sel.value = state.markTarget || ''; });
+      $$('[data-mark-for]').forEach(b => b.classList.toggle('active', b.dataset.markFor === state.markTarget));
+      const gid = target.dataset.markTarget;
+      const hint = $('.hl-hint[data-gid="' + gid + '"]');
+      if (hint) hint.textContent = state.markTarget ? '下一次标记会带题号' : (hasMarks(gid) ? '已标记 ' + state.marks[gid].length + ' 处' : '点句子 / 划词高亮');
+      return;
+    }
     if (target.matches('[data-select-q]')) {
       const qid = target.dataset.selectQ;
       const value = target.value;

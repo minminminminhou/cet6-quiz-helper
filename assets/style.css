@@ -1269,7 +1269,7 @@ body::before {
 
 /* --- 原文高亮 / 本题笔记 --- */
 .passage-text p { white-space: pre-wrap; }
-mark.hl { background: linear-gradient(180deg, rgba(255, 214, 102, .18), rgba(255, 196, 64, .58)); color: inherit; padding: 1px 0; border-radius: 2px; box-shadow: inset 0 -1px 0 rgba(196, 140, 20, .35); cursor: pointer; }
+mark.hl { background: var(--hl, #ffe08a); color: inherit; padding: 1px 0; border-radius: 2px; box-shadow: inset 0 -1px 0 rgba(160, 120, 30, .28); cursor: pointer; }
 mark.hl:hover { background: rgba(255, 196, 64, .38); }
 .passage-tools { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
 .hl-hint { color: var(--muted-2); font-size: 9.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
@@ -1292,3 +1292,26 @@ mark.hl:hover { background: rgba(255, 196, 64, .38); }
 .review-note { margin-top: 10px; padding: 9px 11px; border-left: 2px solid #d9a441; background: #fdf8ec; font-size: 12px; line-height: 1.7; color: #5b5138; white-space: pre-wrap; }
 .q-note-card.compact { margin-top: 10px; padding: 10px 12px; background: var(--card-soft); box-shadow: none; }`r`n.q-note-card.compact .q-note-head { margin-bottom: 6px; }`r`n.q-note-card.compact .q-note-input { background: #fff; min-height: 52px; }
 .q-note-details { margin-top: 10px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--card-soft); }`r`n.q-note-details > summary { display: flex; align-items: center; gap: 6px; padding: 9px 0; list-style: none; cursor: pointer; font-size: 11px; font-weight: 650; color: var(--muted); }`r`n.q-note-details > summary::-webkit-details-marker { display: none; }`r`n.q-note-details[open] > summary { margin-bottom: 8px; border-bottom: 1px dashed var(--line); color: var(--ink); }`r`n.q-note-details .q-note-input { margin-bottom: 10px; background: #fff; }`r`n.note-dot { display: inline-block; width: 5px; height: 5px; margin-left: 2px; border-radius: 50%; background: #d9a441; }
+
+/* --- 标记归属题号 / 定位句按钮 --- */
+mark.hl[data-n]::before { content: attr(data-n); display: inline-block; margin: 0 3px 0 1px; padding: 0 3px; border-radius: 3px; background: rgba(255, 255, 255, .82); color: #7a5a1e; font-family: var(--sans); font-size: 8.5px; font-weight: 750; line-height: 13px; vertical-align: 2px; }
+.passage-head { flex-wrap: wrap; row-gap: 8px; }
+.passage-tools { flex-wrap: wrap; justify-content: flex-end; }
+.mark-target { height: 23px; max-width: 96px; padding: 0 3px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--muted); font-family: var(--sans); font-size: 9.5px; }
+.q-mark-btn { display: inline-flex; align-items: center; gap: 4px; height: 21px; margin-left: auto; padding: 0 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--muted); font-family: var(--sans); font-size: 9.5px; cursor: pointer; }
+.q-mark-btn .icon { width: 11px; height: 11px; }
+.q-mark-btn:hover { border-color: #d9a441; color: #8a6417; }
+.q-mark-btn.active { border-color: #d9a441; background: #fdf6e4; color: #8a6417; }
+.q-mark-btn.has-marks::after { content: attr(data-count); display: inline-block; min-width: 12px; height: 12px; line-height: 12px; border-radius: 6px; background: #d9a441; color: #fff; font-size: 8.5px; font-weight: 700; text-align: center; }
+
+/* 头部工具条防溢出 */
+.passage-head { align-items: flex-start; }
+.passage-tools { flex: 0 1 auto; min-width: 0; gap: 6px; }
+.hl-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.passage-clear { flex: 0 0 auto; white-space: nowrap; }
+.mark-target { flex: 0 0 auto; max-width: 88px; }
+
+@media (max-width: 640px) {
+  .passage-head .hl-hint { display: none; }
+  .mark-target { max-width: 82px; }
+}
